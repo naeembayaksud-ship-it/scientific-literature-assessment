@@ -517,7 +517,7 @@ doc = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name=
   <table class="ov"><tr><th>ID</th><th>Paper</th><th>Title</th><th>Integrity</th><th>Citation recommendation</th><th>Issues</th><th>Human status</th></tr>{''.join(rows)}</table>
   {''.join(cards)}
   {ref_section}
-  <section class="card"><h2>Batch Ledger</h2><table><tr>{ledh}</tr>{ledg}</table></section>
+  {('<section class="card"><h2>Batch Ledger</h2><table><tr>' + ledh + '</tr>' + ledg + '</table></section>') if len(pubs) > 1 else ('<details class="guide"><summary>Batch Ledger (single-paper run metadata)</summary><div style="margin-top:10px"><table><tr>' + ledh + '</tr>' + ledg + '</table></div></details>' if ledger else '')}
   {GUIDE}
 </main>
 <footer>

@@ -15,8 +15,8 @@ if paper.lower().endswith(".pdf"):
     raw = "\n".join(pg.get_text() for pg in fitz.open(paper))
 else:
     raw = open(paper, encoding="utf-8").read()
-sq_trans = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "−": "-", "–": "-", "—": "-"})
-sq = lambda s: re.sub(r"\s+", " ", unicodedata.normalize("NFKC", s).translate(sq_trans).replace("-\r\n", "").replace("-\n", "").replace("­", "")).strip().lower()
+sq_trans = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "−": "-", "–": "-", "—": "-", "◦": "°", "˚": "°"})
+sq = lambda s: re.sub(r"\s+", " ", unicodedata.normalize("NFKC", s).translate(sq_trans).replace("-\r\n", "").replace("-\n", "").replace("\u00ad\r\n", "").replace("\u00ad\n", "").replace("\u00ad", "")).strip().lower()
 text = sq(raw)
 if recs.lower().endswith(".json"):
     j = json.load(open(recs, encoding="utf-8")); items = j["issues"] if isinstance(j, dict) else j
