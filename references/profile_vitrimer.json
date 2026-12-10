@@ -1,0 +1,22 @@
+{
+  "name": "vitrimer-composites-review",
+  "terms": {
+    "vitrimer": 6,
+    "covalent adaptable network|(?-i:\\bCANs?\\b)": 5,
+    "dynamic covalent|dynamic bond|exchangeable bond|bond exchange": 4,
+    "associative exchange|dissociative exchange": 4,
+    "transesterification|transamination|vinylogous|disulfide|disulphide|\\bimine|boronic|boroxine|siloxane exchange|metathesis": 3,
+    "self-healing|self healing|reprocess|recycl|reshap|weld|malleab|repair": 2,
+    "epoxy|thermoset|crosslink|cross-link|network polymer": 2,
+    "fiber-reinforced|fibre-reinforced|composite|carbon fiber|carbon fibre|glass fiber|glass fibre|laminate|prepreg|CFRP|GFRP|FRP": 3,
+    "end-of-life|end of life|life cycle|circular economy|wind turbine|turbine blade|techno-economic": 2,
+    "resin transfer|out-of-autoclave|autoclave|filament winding|stamp forming|thermoforming|pultrusion|infusion": 2,
+    "stress relaxation|creep|topology freezing|\\bT_?v\\b|rheolog|viscoelastic|Arrhenius": 2,
+    "cure kinetics|curing|gel point|glass transition|hydrolysis|degradation": 1,
+    "benzoxazine|polyurethane|polyester|thermoplastic": 1,
+    "\\b(medical|clinical|patients?|tumou?rs?|cancer|foods?|yogh?urt|wines?|soils?|groundwater)\\b": -4
+  },
+  "require_any": ["vitrimer", "covalent adaptable", "dynamic covalent", "exchangeable", "bond exchange", "self-heal", "recycl", "reprocess", "thermoset", "epoxy", "composite", "FRP", "end-of-life", "circular", "wind turbine"],
+  "include_at": 7,
+  "maybe_at": 4
+}

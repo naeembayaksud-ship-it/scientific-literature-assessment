@@ -1,0 +1,20 @@
+gt_id,paper_id,location,description,severity,type
+G01,paper_A,page 2: 'showed a decrease in their glass transition temperatures (Tg) from 34°',"Tg said to decrease with VUN content, contradicting later 'Tg increase ... Fox equation' and H-bonding argument",moderate,internal contradiction
+G02,paper_A,page 3: 'this feature at q0.6',"q = 0.6 A^-1 gives d = 2pi/q = 1.05 nm, not the stated 1.8-2 nm",moderate,calculation
+G03,paper_B,page 3: 'already at an exposure dose of 350 J/cm2',"sensitized system needs 350 J/cm2 > 200 J/cm2 non-sensitized, contradicting 'photoreactivity substantially increased'",moderate,internal contradiction
+G04,paper_C,"page 2: '(151 °C, 56 MPa and 2744 MPa)'","DGEBA/DDM modulus 2744 MPa > 2273 MPa, contradicting 'all of which were higher'",moderate,internal contradiction
+G05,paper_C,"page 9: 'was 384 °C and 394 °C, respectively'","HMF-GAN-EP T10% 394 C > DGEBA 384 C, contradicting 'lower T10%' and exceeding its own Tmax 289 C",moderate,internal contradiction
+G06,paper_D,page 3: 'DN5% displayed roughly 21% less creep than SN5%',"creep reduction 21% at 120 C < 32% at 150 C, contradicting 'reduction diminished as temperature increased'",minor,internal contradiction
+G07,paper_D,"page 4: 'reaches (1/e), or 50%, of normalized stress'","1/e = 0.368, not 50%",moderate,calculation
+G08,paper_E,"page 4: 'to 38°C, 38%, and 47 J·g'",dHm 47 J/g inconsistent with chi_c 38% (other rows imply dH0 ~197 J/g; 38% needs ~74 J/g),moderate,calculation
+G09,paper_E,"page 4: 'In this regime, aPEG10k-1.2TREN, which features the highest cross-link'","longest PEG (10k) gives the lowest, not highest, crosslink density",moderate,physical reasoning
+G10,paper_F,page 2: '(15 and 95 mol% respectively)',di + tri substituted fractions sum to 110 mol%,moderate,calculation
+G11,paper_F,page 3: 'The Tg of the TPE-TAF/BDGE material was determined to be 74 °C',Tg 74 C contradicts DSC Tg 47 C stated earlier,minor,internal contradiction
+G12,paper_G,page 4: 'Number of diacyl linkers between two OH n/2h 4',"n/2h with n = 1, h = 1/4 equals 2, not 4",minor,calculation
+G13,paper_G,page 5: 'Throughout these repeated experiments at 200°C',"stability claimed at 200 C, contradicting figure caption (180 C) and earlier irreversible modulus increase at 200 C",moderate,internal contradiction
+G14,paper_H,"page 5: 'The calculated reaction barrier for this reaction is 133 kJ mol−1, whi'",133 kJ/mol is lower than the 148.2 kJ/mol rate-determining step it is said to exceed,moderate,internal contradiction
+G15,paper_H,page 4: 'rendering this transformation viable already at room temperature',115.7 kJ/mol endergonic step is not viable at room temperature; contradicts no exchange below 140 C,moderate,physical reasoning
+G16,paper_I,page 4: 'becomes ever more electron withdrawing and anion destabilising',electron-withdrawing substituents stabilise the carboxylate (lower pKa); trend NO2<H<Me<NMe2 requires electron donating,moderate,chemistry
+G17,paper_I,page 2: 'very weak acid in acetonitrile (pKa = 2.0) and a rather weak acid in D','very weak' assigned the lower pKa; pKa values swapped,minor,chemistry
+G18,paper_J,"page 4: 'only increased with a factor 120 at 110 °C, while a 4-fold increase at'",120-fold acceleration at service-side 110 C contradicts 'no cost of dimensional stability' (swapped factors),major,internal contradiction
+G19,paper_J,page 3: '(4390 vs 3800 s)',4390 vs 3800 s (~13%) does not support 'significantly faster relaxation',minor,overstatement

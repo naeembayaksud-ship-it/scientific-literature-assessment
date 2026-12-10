@@ -1,0 +1,7 @@
+gt_id,paper_id,location,description,severity,type
+G20,paper_K,page 5: 'a linear dependency of s on T is given in a semilogarithmic scale',"Arrhenius behaviour means ln(tau) linear in 1/T, not in T",moderate,physical reasoning
+G21,paper_K,"page 6: 'were 21 °C and 31 °C, for formulations containing PAG-Vi and PAG-Me'","Tv swapped: PAG-Vi (longer tau, higher Ea) must have the higher Tv, as the next sentences state",moderate,internal contradiction
+G22,paper_M,"page 3: 'at a molar ratio of 1 : 1, corresponding to the stoichiometric ratio'","DGEBA (2 epoxy) : diamine (4 N-H) is stoichiometric at 2:1, not 1:1",moderate,chemistry
+G23,paper_M,page 3: 'n = 3E0/RT',rubber elasticity E' = 3 nu R T gives nu = E'/(3RT); stated form is inverted by a factor 9,moderate,equation
+G24,paper_N,page 4: 'Samples with concentrations of 54 g ­mL',54 g/mL is physically impossible in 15 mL xylene; g/L elsewhere,minor,units
+G25,paper_N,page 4: '­cPP27L gave the largest ytot (84 wt%)',84 wt% violates the stated bound ytot > 87 wt% for all samples except cPP27LD,minor,internal contradiction
