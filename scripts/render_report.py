@@ -30,6 +30,7 @@ def load(name):
 e = lambda s: html.escape(s or "")
 pubs, contrib, ev, issues = load("publications"), load("contributions"), load("contribution_evidence"), load("claims_issues")
 cites, perms, ledger = load("review_citations"), load("permissions"), load("batch_ledger")
+cited_refs = load("cited_references")
 iss_by, ev_by = defaultdict(list), defaultdict(list)
 for i in issues:
     iss_by[i["paper_id"]].append(i)
@@ -269,6 +270,58 @@ n_ret = sum("retract" in (p["integrity_status"] or "").lower() for p in pubs)
 n_iss = len(issues)
 n_major = sum(i["severity"] in ("critical", "major") for i in issues)
 
+# Optional Cited References Integrity & Venue Quality Audit section (from reference_audit.py)
+ref_section = ""
+if cited_refs:
+    r_ret = sum("retract" in (r.get("integrity_status") or "").lower() for r in cited_refs)
+    r_cor = sum("correction" in (r.get("integrity_status") or "").lower() or "concern" in (r.get("integrity_status") or "").lower() for r in cited_refs)
+    r_flg = sum((r.get("cite_fitness") or "") != "OK (no adverse notice)" for r in cited_refs)
+    r_ok = len(cited_refs) - r_flg
+    ref_rows = []
+    for r in cited_refs:
+        fit = r.get("cite_fitness") or ""
+        fkind = "bad" if "DO NOT" in fit else "warn" if fit != "OK (no adverse notice)" else "ok"
+        flag_cls = "ok" if fkind == "ok" else "flagged"
+        doi = r.get("ref_doi") or ""
+        doi_html = (
+            f'<br><small><a href="https://doi.org/{e(doi)}" target="_blank">{e(doi)}</a></small>'
+            if doi and doi != "null" else '<br><small>no DOI</small>'
+        )
+        note_txt = "; ".join(x for x in (r.get("notices"), r.get("quality_flags")) if x)
+        venue = r.get("venue") if r.get("venue") not in ("", "null") else "—"
+        pub = r.get("publisher") if r.get("publisher") not in ("", "null") else ""
+        ref_rows.append(
+            f'<tr data-rflag="{flag_cls}">'
+            f'<td>[{e(r.get("ref_num"))}]</td>'
+            f'<td>{e(r.get("year") if r.get("year") != "null" else "—")}</td>'
+            f'<td>{e(r.get("title") or "(untitled)")}{doi_html}</td>'
+            f'<td>{e(venue)}{("<br><small>" + e(pub) + "</small>") if pub else ""}</td>'
+            f'<td>{pill(r.get("integrity_status"), integ_kind(r.get("integrity_status")))}'
+            f'{("<br><small>" + e(note_txt) + "</small>") if note_txt else ""}</td>'
+            f'<td>{pill(fit, fkind)}</td>'
+            f'</tr>'
+        )
+    ref_section = (
+        f'<section class="card" id="cited-refs">'
+        f'<div class="iss-header"><h2>Cited References Integrity &amp; Venue Audit ({len(cited_refs)})</h2>'
+        f'<div class="controls no-print">'
+        f'<div class="fbar">'
+        f'<button class="fbtn active" onclick="filterRefs(this,\'all\')">All ({len(cited_refs)})</button>'
+        f'<button class="fbtn" onclick="filterRefs(this,\'flagged\')">Flagged / Verify ({r_flg})</button>'
+        f'<button class="fbtn" onclick="filterRefs(this,\'ok\')">Clean ({r_ok})</button>'
+        f'</div></div></div>'
+        f'<div class="kpis" style="margin:10px 0 12px">'
+        f'<div class="kpi"><b>{len(cited_refs)}</b><span>references checked</span></div>'
+        f'<div class="kpi"><b>{r_ret}</b><span>retracted</span></div>'
+        f'<div class="kpi"><b>{r_cor}</b><span>correction / concern</span></div>'
+        f'<div class="kpi"><b>{r_flg}</b><span>total flagged / verify</span></div>'
+        f'</div>'
+        f'<p class="note">Checked live via Crossref (updated-by / Retraction Watch) + OpenAlex (is_retracted, source/venue indexing). '
+        f'Flagged entries indicate retractions, corrections, missing DOIs, preprints, or unindexed venues requiring manual verification before citing.</p>'
+        f'<table class="wide" id="refs-table"><tr><th>#</th><th>Year</th><th>Title &amp; DOI</th><th>Venue / Publisher</th><th>Integrity &amp; Notices</th><th>Cite Fitness</th></tr>'
+        f'{"".join(ref_rows)}</table></section>'
+    )
+
 CSS = """
 :root{
   --ink:#1b2430;--mut:#576375;--line:#dce2ea;--bg:#f4f6f9;--card:#ffffff;
@@ -421,6 +474,15 @@ function filterIssues(btn, pid){
   applyFilters(pid);
 }
 function searchIssues(inp, pid){ applyFilters(pid); }
+function filterRefs(btn, mode){
+  btn.parentElement.querySelectorAll('.fbtn').forEach(function(b){ b.classList.remove('active'); });
+  btn.classList.add('active');
+  document.querySelectorAll('#refs-table tbody tr, #refs-table tr[data-rflag]').forEach(function(tr){
+    var fl = tr.getAttribute('data-rflag');
+    if(!fl) return;
+    tr.style.display = (mode === 'all' || fl === mode) ? '' : 'none';
+  });
+}
 </script>
 """
 
@@ -454,6 +516,7 @@ doc = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name=
 <main>
   <table class="ov"><tr><th>ID</th><th>Paper</th><th>Title</th><th>Integrity</th><th>Citation recommendation</th><th>Issues</th><th>Human status</th></tr>{''.join(rows)}</table>
   {''.join(cards)}
+  {ref_section}
   <section class="card"><h2>Batch Ledger</h2><table><tr>{ledh}</tr>{ledg}</table></section>
   {GUIDE}
 </main>

@@ -16,6 +16,7 @@ Works natively across:
 - **Pure evaluation & pure action:** No journal IF/citation-count prestige proxies; no person names in verdicts or `human_task` (state only what to verify or do); AI can never self-certify `human_status = verified`.
 - **Tested Python 3.11+ stdlib toolchain (`scripts/`, zero API keys required):**
   - `integrity_check.py` — Crossref `updated-by` (includes Retraction Watch) + OpenAlex `is_retracted` (single DOI or 50-DOI batches).
+  - `reference_audit.py` — Audits every reference cited *inside* a paper for retractions, expressions of concern, corrections, missing DOIs, preprints, and unindexed/questionable venues (auto-rendered into `assessment_report.html` + `.pdf`).
   - `corpus_pipeline.py` — Mode 2 deduplication (RIS/BibTeX), local PDF matching, resumable integrity cache.
   - `relevance_screen.py` — Transparent term-profile screening (`include`/`maybe`/`exclude`) with holdout recall reporting.
   - `priority_candidates.py` — Mode 3 earlier-candidate retrieval from paper references + OpenAlex up to publication date.
