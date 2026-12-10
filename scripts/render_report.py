@@ -1,8 +1,8 @@
-"""Render the assessment CSV tables into one self-contained HTML report (and PDF via Edge headless).
-Usage: py -3.11 -I render_report.py <assessment_dir> [--pdf]
+"""Render the assessment CSV tables into one self-contained, scannable HTML report (and optional PDF).
+Usage: python3 render_report.py <assessment_dir> [--pdf] [--title "Custom Title"]
 Writes <assessment_dir>/assessment_report.html (+ .pdf). Reads only the CSVs; adds nothing to the records.
 """
-import csv, datetime, html, os, shutil, subprocess, sys
+import csv, datetime, html, os, re, shutil, subprocess, sys
 from collections import defaultdict
 
 D = sys.argv[1]
@@ -11,9 +11,11 @@ TITLE = (
     if "--title" in sys.argv and sys.argv.index("--title") + 1 < len(sys.argv)
     else "Scientific Literature Assessment Report"
 )
-RUBRIC = ["materials_synthesis", "experimental_characterization", "data_processing", "experimental_design",
-          "scientific_originality", "quantitative_reasoning", "physical_mechanistic_understanding",
-          "mathematical_modelling", "scientific_rigor", "scientific_judgment", "scientific_correctness", "reproducibility"]
+RUBRIC = [
+    "materials_synthesis", "experimental_characterization", "data_processing", "experimental_design",
+    "scientific_originality", "quantitative_reasoning", "physical_mechanistic_understanding",
+    "mathematical_modelling", "scientific_rigor", "scientific_judgment", "scientific_correctness", "reproducibility",
+]
 SEV = ["critical", "major", "moderate", "minor"]
 
 
@@ -36,15 +38,6 @@ for x in ev:
 cmap = {c["contribution_id"]: c for c in contrib}
 
 
-def score(v):
-    n = (v or "").split("/")[0].strip()
-    if not n.isdigit():
-        return f'<td class="na">{e(v)}</td>'
-    n = int(n)
-    cls = "s-hi" if n >= 7 else "s-mid" if n >= 5 else "s-lo"
-    return f'<td class="{cls}"><b>{n}</b> <span>{e(v.split("/", 1)[1].strip() if "/" in v else "")}</span></td>'
-
-
 def pill(text, kind):
     return f'<span class="pill {kind}">{e(text)}</span>'
 
@@ -53,7 +46,7 @@ def rec_kind(r):
     r = (r or "").lower()
     if "exclu" in r or "do not" in r or "significant scientific problems" in r:
         return "bad"
-    if "verif" in r:
+    if "verif" in r or "limit" in r:
         return "warn"
     return "ok"
 
@@ -63,6 +56,52 @@ def integ_kind(s):
     return "bad" if "retract" in s else "warn" if ("concern" in s or "correction" in s or "not verified" in s) else "ok"
 
 
+def score_cell(v):
+    raw = (v or "").strip()
+    n_str = raw.split("/")[0].strip()
+    if not n_str.isdigit():
+        return f'<td class="na">{e(raw or "N/A")}</td>'
+    n = max(0, min(10, int(n_str)))
+    grade = raw.split("/", 1)[1].strip() if "/" in raw else ""
+    cls = "bar-hi" if n >= 7 else "bar-mid" if n >= 5 else "bar-lo"
+    pct = n * 10
+    return (
+        f'<td class="sc-cell">'
+        f'<div class="sc-row"><b class="sc-num">{n}/10</b>'
+        f'<div class="bar-bg"><div class="bar-fg {cls}" style="width:{pct}%"></div></div>'
+        f'<span class="sc-grade">{e(grade)}</span></div></td>'
+    )
+
+
+def parse_compact(summary):
+    out = {}
+    for line in (summary or "").splitlines():
+        if ":" in line:
+            k, _, v = line.partition(":")
+            out[re.sub(r"\*", "", k).strip().lower()] = v.strip()
+    return out
+
+
+def split_citation_scope(cit_line):
+    """Extract optional 'safe to cite for' vs 'do not cite for' from Citation line without inventing text."""
+    m = re.search(r"cite\s+for\s+(.+?)(?:,?\s*not\s+(.+))?$", cit_line or "", re.I)
+    if not m:
+        return "", ""
+    safe = m.group(1).strip(" .;")
+    avoid = (m.group(2) or "").strip(" .;")
+    return safe, avoid
+
+
+def split_reasoning(text):
+    """Separate 'Proposed correction:' into its own callout if present."""
+    t = text or ""
+    m = re.search(r"\bProposed correction:\s*", t, re.I)
+    if not m:
+        return t.strip(), ""
+    return t[:m.start()].strip(), t[m.end():].strip()
+
+
+# Overview table rows
 rows = []
 for p in pubs:
     sev = defaultdict(int)
@@ -70,81 +109,361 @@ for p in pubs:
         sev[i["severity"]] += 1
     sevtxt = " ".join(pill(f"{sev[s]} {s}", "sev-" + s) for s in SEV if sev[s]) or "none"
     first_author = (p["authors"] or "").split(";")[0]
-    rows.append(f'<tr><td><a href="#{e(p["paper_id"])}">{e(p["paper_id"])}</a></td><td>{e(first_author)} et al.<br><small>{e(p["DOI"])}</small></td>'
-                f'<td>{e(p["title"])}</td><td>{pill(p["integrity_status"], integ_kind(p["integrity_status"]))}</td>'
-                f'<td>{pill(p["citation_recommendation"], rec_kind(p["citation_recommendation"]))}</td><td>{sevtxt}</td>'
-                f'<td>{pill(p["human_status"], "warn" if p["human_status"] == "pending" else "ok")}</td></tr>')
+    rows.append(
+        f'<tr><td><a class="id-link" href="#{e(p["paper_id"])}">{e(p["paper_id"])}</a></td>'
+        f'<td><b>{e(first_author)}</b><br><small>{e(p["DOI"])}</small></td>'
+        f'<td>{e(p["title"])}</td>'
+        f'<td>{pill(p["integrity_status"], integ_kind(p["integrity_status"]))}</td>'
+        f'<td>{pill(p["citation_recommendation"], rec_kind(p["citation_recommendation"]))}</td>'
+        f'<td>{sevtxt}</td>'
+        f'<td>{pill(p["human_status"], "warn" if p["human_status"] == "pending" else "ok")}</td></tr>'
+    )
 
+# Paper cards
 cards = []
 for p in pubs:
     pid = p["paper_id"]
-    compact = ""
-    for l in (p["summary"] or "").split("\n"):
-        k, _, v = l.partition(":")
-        compact += f'<div class="cl"><b>{e(k)}</b><span>{e(v.strip())}</span></div>'
-    rub = "".join(f"<tr><th>{e(r.replace('_', ' ').capitalize())}</th>{score(p.get(r))}</tr>" for r in RUBRIC)
-    meta = "".join(f"<tr><th>{k}</th><td>{e(p.get(f))}</td></tr>" for k, f in [
-        ("Authors", "authors"), ("Dates", "dates"), ("Version", "version"), ("Source file", "source"),
-        ("Full text", "full_text_status"), ("SI", "SI_status"), ("Visual inspection", "visual_status"),
-        ("Classification", "classification"), ("Chemical system", "chemical_system"),
-        ("Exchange mechanism", "exchange_mechanism"), ("Catalyst", "catalyst"), ("Assessment status", "assessment_status"),
-        ("Integrity", "integrity_status"), ("Integrity sources", "integrity_sources"), ("Checked", "check_date"),
-        ("Assessment version", "assessment_version")])
+    comp = parse_compact(p.get("summary", ""))
+    rec_text = comp.get("recommendation", p.get("citation_recommendation", ""))
+    verdict_head = re.split(r"\s*[-–—:;]\s*", rec_text, maxsplit=1)[0].strip() if rec_text else "See recommendation"
+    verdict_cls = rec_kind(rec_text)
+    safe_for, avoid_for = split_citation_scope(comp.get("citation", ""))
+
     its = sorted(iss_by[pid], key=lambda i: SEV.index(i["severity"]) if i["severity"] in SEV else 9)
-    itab = "".join(
-        f'<tr><td>{e(i["issue_id"])}</td><td>{pill(i["severity"], "sev-" + i["severity"])}</td><td>{e(i["location"])}</td>'
-        f'<td><b>{e(i["claim"])}</b><br>{e(i["observation"])}<br><i>Reasoning:</i> {e(i["reasoning"])}'
-        f'<br><i>Alternatives:</i> {e(i["alternatives"])}</td><td>{e(i["evidence_status"])}</td><td>{e(i["consequence"])}</td>'
-        f'<td>{e(i["human_task"])}<br>{pill(i["human_status"], "warn" if i["human_status"] == "pending" else "ok")}</td></tr>' for i in its)
+    top3_html = ""
+    if its:
+        top3_items = []
+        for i in its[:3]:
+            iid = f'{pid}-{i["issue_id"]}'
+            top3_items.append(
+                f'<li><a href="#{e(iid)}">{pill(i["severity"], "sev-" + i["severity"])} '
+                f'<b>{e(i["location"])}</b>: {e(i["observation"])}</a></li>'
+            )
+        top3_html = f'<div class="top-issues"><div class="ti-label">Top {min(3, len(its))} highest-impact findings</div><ul>{"".join(top3_items)}</ul></div>'
+
+    scope_boxes = ""
+    if safe_for or avoid_for:
+        scope_boxes = '<div class="scope-grid">'
+        if safe_for:
+            scope_boxes += f'<div class="scope-box scope-ok"><div class="sb-t">Safe to cite for</div><div>{e(safe_for)}</div></div>'
+        if avoid_for:
+            scope_boxes += f'<div class="scope-box scope-bad"><div class="sb-t">Do NOT cite for</div><div>{e(avoid_for)}</div></div>'
+        scope_boxes += "</div>"
+
+    verdict_banner = (
+        f'<div class="verdict-banner vb-{verdict_cls}">'
+        f'<div class="vb-head"><span class="vb-kicker">At a Glance — Can I Cite This?</span>'
+        f'<span class="vb-badge vb-badge-{verdict_cls}">{e(verdict_head)}</span></div>'
+        f'<div class="vb-rec">{e(rec_text)}</div>'
+        f'{scope_boxes}{top3_html}</div>'
+    )
+
+    compact_lines = ""
+    for lbl in ("Quality", "Citation", "Novelty", "Recommendation"):
+        val = comp.get(lbl.lower(), "")
+        if val:
+            compact_lines += f'<div class="cl"><b>{lbl}</b><span>{e(val)}</span></div>'
+
+    rub = "".join(f"<tr><th>{e(r.replace('_', ' ').capitalize())}</th>{score_cell(p.get(r))}</tr>" for r in RUBRIC)
+    meta = "".join(
+        f"<tr><th>{k}</th><td>{e(p.get(f))}</td></tr>"
+        for k, f in [
+            ("Authors", "authors"), ("Dates", "dates"), ("Version", "version"), ("Source file", "source"),
+            ("Full text", "full_text_status"), ("SI", "SI_status"), ("Visual inspection", "visual_status"),
+            ("Classification", "classification"), ("Chemical system", "chemical_system"),
+            ("Exchange mechanism", "exchange_mechanism"), ("Catalyst", "catalyst"), ("Assessment status", "assessment_status"),
+            ("Integrity", "integrity_status"), ("Integrity sources", "integrity_sources"), ("Checked", "check_date"),
+            ("Assessment version", "assessment_version"),
+        ]
+    )
+
+    issue_cards = []
+    for i in its:
+        iid = f'{pid}-{i["issue_id"]}'
+        reason_main, corr_text = split_reasoning(i.get("reasoning", ""))
+        corr_box = (
+            f'<div class="fix-box"><span class="fix-lbl">Proposed fix</span> {e(corr_text)}</div>'
+            if corr_text else ""
+        )
+        alt_box = (
+            f'<div class="alt-line"><b>Alternative / context:</b> {e(i.get("alternatives"))}</div>'
+            if (i.get("alternatives") or "").strip() and i.get("alternatives") != "null" else ""
+        )
+        quote_html = (
+            f'<blockquote class="qbox">“{e(i.get("claim"))}”</blockquote>'
+            if (i.get("claim") or "").strip() else ""
+        )
+        task_html = (
+            f'<div class="task-box"><span class="chk">&#9744;</span> '
+            f'<div><span class="task-lbl">Verification action</span> {e(i.get("human_task"))} '
+            f'{pill(i["human_status"], "warn" if i["human_status"] == "pending" else "ok")}</div></div>'
+            if (i.get("human_task") or "").strip() else ""
+        )
+        issue_cards.append(
+            f'<article class="issue-card" id="{e(iid)}" data-sev="{e(i["severity"])}">'
+            f'<div class="ic-head">'
+            f'<div class="ic-left"><span class="ic-id">{e(i["issue_id"])}</span>'
+            f'{pill(i["severity"], "sev-" + i["severity"])}'
+            f'<span class="ic-loc">{e(i["location"])}</span></div>'
+            f'<div class="ic-right">{pill(i["evidence_status"], "ev-pill")}</div>'
+            f'</div>'
+            f'<div class="ic-obs">{e(i["observation"])}</div>'
+            f'{quote_html}'
+            f'<div class="ic-body"><b>Why this matters:</b> {e(reason_main)}</div>'
+            f'{corr_box}'
+            f'<div class="ic-cons"><b>Consequence:</b> {e(i["consequence"])}</div>'
+            f'{alt_box}'
+            f'{task_html}'
+            f'</article>'
+        )
+
     ctab = ""
     for x in ev_by[pid]:
         c = cmap.get(x["contribution_id"], {})
-        ctab += (f'<tr><td>{e(x["contribution_id"])}</td><td>{e(c.get("precise_contribution"))}</td><td>{e(c.get("novelty_class"))}</td>'
-                 f'<td>{e(x["relationship"])}</td><td>{e(x["location"])}</td><td>{e(x["evidence"])}<br><small>Limits: {e(x["limitations"])}</small></td>'
-                 f'<td>{e(c.get("earliest_verified_paper_id"))}<br><small>{e(c.get("priority_scope"))}<br>{e(c.get("unresolved_questions"))}</small></td></tr>')
+        ctab += (
+            f'<tr><td>{e(x["contribution_id"])}</td><td>{e(c.get("precise_contribution"))}</td>'
+            f'<td>{e(c.get("novelty_class"))}</td><td>{e(x["relationship"])}</td><td>{e(x["location"])}</td>'
+            f'<td>{e(x["evidence"])}<br><small><b>Limits:</b> {e(x["limitations"])}</small></td>'
+            f'<td>{e(c.get("earliest_verified_paper_id"))}<br><small>{e(c.get("priority_scope"))}<br>{e(c.get("unresolved_questions"))}</small></td></tr>'
+        )
+
+    sev_counts = defaultdict(int)
+    for i in its:
+        sev_counts[i["severity"]] += 1
+    filter_btns = [f'<button class="fbtn active" data-sev="all" onclick="filterIssues(this,\'{e(pid)}\')">All ({len(its)})</button>']
+    for s in SEV:
+        if sev_counts[s]:
+            filter_btns.append(f'<button class="fbtn" data-sev="{s}" onclick="filterIssues(this,\'{e(pid)}\')">{s.capitalize()} ({sev_counts[s]})</button>')
+
     cards.append(f'''<section class="card" id="{e(pid)}">
-<h2>{e(pid)} · {e(p["title"])}</h2>
-<div class="compact">{compact}</div>
-<div class="grid"><div><h3>Scientific Depth Summary</h3><table class="rub">{rub}</table>
-<p class="note">No overall score: categories are independent (protocol v1.3).</p></div>
-<div><h3>Identity and status</h3><table class="meta">{meta}</table></div></div>
-<h3>Claims and issues ({len(its)})</h3><table class="wide"><tr><th>ID</th><th>Severity</th><th>Location</th><th>Claim / observation</th><th>Evidence status</th><th>Consequence</th><th>Human task</th></tr>{itab}</table>
-<h3>Contributions, novelty and priority</h3><table class="wide"><tr><th>ID</th><th>Contribution</th><th>Novelty class</th><th>Relation</th><th>Location</th><th>Evidence</th><th>Earliest verified / scope</th></tr>{ctab}</table>
+<h2><span class="pid-tag">{e(pid)}</span> {e(p["title"])}</h2>
+{verdict_banner}
+<div class="compact">{compact_lines}</div>
+<div class="grid">
+  <div>
+    <h3>Scientific Depth Summary</h3>
+    <table class="rub">{rub}</table>
+    <p class="note">No arithmetic overall score — categories are independent (protocol v1.3). Bars: green ≥7 (good–strong), amber 5–6 (moderate), red ≤4 (weak).</p>
+  </div>
+  <div>
+    <h3>Identity &amp; Inspection Scope</h3>
+    <table class="meta">{meta}</table>
+  </div>
+</div>
+<div class="iss-header">
+  <h3>Claims &amp; Issues ({len(its)})</h3>
+  <div class="controls no-print">
+    <div class="fbar">{"".join(filter_btns)}</div>
+    <input class="qsearch" type="search" placeholder="Filter issues by keyword..." oninput="searchIssues(this,'{e(pid)}')">
+  </div>
+</div>
+<div class="issue-list" id="issues-{e(pid)}">{"".join(issue_cards) or '<p class="note">No issues recorded.</p>'}</div>
+<h3>Contributions, Novelty &amp; Priority</h3>
+<table class="wide"><tr><th>ID</th><th>Contribution</th><th>Novelty class</th><th>Relation</th><th>Location</th><th>Evidence</th><th>Earliest verified / scope</th></tr>{ctab}</table>
 </section>''')
 
 ledg = "".join("<tr>" + "".join(f"<td>{e(v)}</td>" for v in r.values()) + "</tr>" for r in ledger)
 ledh = "".join(f"<th>{e(k)}</th>" for k in (ledger[0].keys() if ledger else []))
 n_pend = sum(p["human_status"] == "pending" for p in pubs)
 n_ret = sum("retract" in (p["integrity_status"] or "").lower() for p in pubs)
-n_iss = len(issues); n_major = sum(i["severity"] in ("critical", "major") for i in issues)
+n_iss = len(issues)
+n_major = sum(i["severity"] in ("critical", "major") for i in issues)
 
 CSS = """
-:root{--ink:#1d2430;--mut:#5b6575;--line:#d9dee6;--bg:#f6f7f9;--ok:#1f7a4d;--okb:#e3f3ea;--warn:#8a5a00;--warnb:#fdf1d8;--bad:#a12a2a;--badb:#fbe3e3}
-*{box-sizing:border-box}body{font:14px/1.5 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg);margin:0;padding:28px}
-header{max-width:1200px;margin:0 auto 18px}h1{font-size:22px;margin:0 0 4px}header p{color:var(--mut);margin:0}
-.kpis{display:flex;gap:12px;margin:16px 0}.kpi{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 16px}.kpi b{font-size:22px;display:block}
-main{max-width:1200px;margin:0 auto}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}
-th{background:#eef1f5;font-weight:600}small{color:var(--mut)}.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:20px 0;break-inside:auto}
-.card h2{font-size:17px;margin:0 0 12px}.card h3{font-size:14px;margin:18px 0 6px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
-.compact{border-left:4px solid #3b5bdb;background:#f3f5fd;padding:10px 14px;border-radius:4px}.cl{display:grid;grid-template-columns:120px 1fr;gap:8px;margin:3px 0}
-.grid{display:grid;grid-template-columns:1fr 1.4fr;gap:20px}.rub th{width:58%;font-weight:500}.rub td span{color:var(--mut);font-size:12px}
-.s-hi{background:var(--okb)}.s-mid{background:#f4f6f9}.s-lo{background:var(--badb)}.na{color:var(--mut)}.meta th{width:30%;font-weight:500}
-.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;margin:1px 0}.ov td:nth-child(3){min-width:240px}.ok{background:var(--okb);color:var(--ok)}
-.warn{background:var(--warnb);color:var(--warn)}.bad{background:var(--badb);color:var(--bad)}.sev-critical{background:#a12a2a;color:#fff}
-.sev-major{background:var(--badb);color:var(--bad)}.sev-moderate{background:var(--warnb);color:var(--warn)}.sev-minor{background:#eef1f5;color:var(--mut)}
-.wide td{font-size:13px}.note{color:var(--mut);font-size:12px}footer{max-width:1200px;margin:24px auto;color:var(--mut);font-size:12px}
-@media print{body{background:#fff;padding:0}.card{border:none;padding:0;page-break-before:always}.kpi{border:1px solid #999}}
+:root{
+  --ink:#1b2430;--mut:#576375;--line:#dce2ea;--bg:#f4f6f9;--card:#ffffff;
+  --ok:#166534;--okb:#e6f6ec;--okl:#86efac;
+  --warn:#8a5300;--warnb:#fef3dc;--warnl:#fcd34d;
+  --bad:#991b1b;--badb:#fde8e8;--badl:#fca5a5;
+  --acc:#2563eb;--accb:#eff6ff;
+}
+*{box-sizing:border-box}
+body{font:14px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);margin:0;padding:24px}
+header,main,footer{max-width:1180px;margin:0 auto}
+header{margin-bottom:16px}
+.hdr-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
+header p{color:var(--mut);margin:0;font-size:13px}
+.print-btn{background:var(--ink);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer}
+.print-btn:hover{background:#334155}
+.kpis{display:flex;gap:12px;margin:14px 0 0;flex-wrap:wrap}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:140px}
+.kpi b{font-size:22px;display:block;line-height:1.15}
+.kpi span{font-size:12px;color:var(--mut)}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:13px}
+th,td{border:1px solid var(--line);padding:7px 9px;vertical-align:top;text-align:left}
+th{background:#eef2f7;font-weight:600}
+small{color:var(--mut)}
+.id-link{font-weight:700;color:var(--acc);text-decoration:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin:18px 0}
+.card h2{font-size:18px;margin:0 0 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pid-tag{background:#e2e8f0;color:#1e293b;font-size:12px;padding:2px 8px;border-radius:6px;font-weight:700}
+.card h3{font-size:13px;margin:18px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+
+/* Verdict banner */
+.verdict-banner{border-radius:10px;padding:14px 16px;margin-bottom:14px;border:1px solid var(--line);break-inside:avoid}
+.vb-ok{background:#f0fdf4;border-color:var(--okl)}
+.vb-warn{background:#fffbeb;border-color:var(--warnl)}
+.vb-bad{background:#fef2f2;border-color:var(--badl)}
+.vb-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.vb-kicker{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.vb-badge{font-size:13px;font-weight:700;padding:3px 12px;border-radius:999px;text-transform:uppercase;letter-spacing:.03em}
+.vb-badge-ok{background:var(--ok);color:#fff}
+.vb-badge-warn{background:#b45309;color:#fff}
+.vb-badge-bad{background:var(--bad);color:#fff}
+.vb-rec{font-size:14px;font-weight:600;margin-bottom:10px}
+.scope-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.scope-box{border-radius:8px;padding:8px 11px;font-size:13px;background:#fff;border:1px solid var(--line)}
+.scope-ok{border-left:4px solid var(--ok)}
+.scope-bad{border-left:4px solid var(--bad)}
+.sb-t{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px;color:var(--mut)}
+.top-issues{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px}
+.ti-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin-bottom:4px}
+.top-issues ul{margin:0;padding-left:18px}
+.top-issues li{margin:4px 0}
+.top-issues a{color:var(--ink);text-decoration:none}
+.top-issues a:hover{text-decoration:underline}
+
+/* Compact 4-line summary */
+.compact{border-left:4px solid var(--acc);background:var(--accb);padding:10px 14px;border-radius:6px;margin-bottom:14px;break-inside:avoid}
+.cl{display:grid;grid-template-columns:125px 1fr;gap:8px;margin:3px 0;font-size:13px}
+
+/* Rubric + meta grid */
+.grid{display:grid;grid-template-columns:1.05fr 1.25fr;gap:18px;align-items:start}
+.rub th{width:46%;font-weight:500;font-size:12.5px}
+.sc-cell{padding:5px 8px}
+.sc-row{display:grid;grid-template-columns:36px 1fr 76px;align-items:center;gap:8px}
+.sc-num{font-size:12.5px}
+.bar-bg{height:8px;background:#e5e7eb;border-radius:999px;overflow:hidden}
+.bar-fg{height:100%;border-radius:999px}
+.bar-hi{background:#16a34a}.bar-mid{background:#d97706}.bar-lo{background:#dc2626}
+.sc-grade{font-size:11.5px;color:var(--mut);text-align:right}
+.na{color:var(--mut);font-size:12px}
+.meta th{width:30%;font-weight:500;font-size:12.5px}
+.meta td{font-size:12.5px;word-break:break-word}
+
+/* Pills */
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;margin:1px 2px 1px 0;white-space:nowrap}
+.ok{background:var(--okb);color:var(--ok)}
+.warn{background:var(--warnb);color:var(--warn)}
+.bad{background:var(--badb);color:var(--bad)}
+.sev-critical{background:#991b1b;color:#fff}
+.sev-major{background:var(--badb);color:var(--bad)}
+.sev-moderate{background:var(--warnb);color:var(--warn)}
+.sev-minor{background:#e2e8f0;color:#334155}
+.ev-pill{background:#f1f5f9;color:#475569;border:1px solid #cbd5e1}
+
+/* Issue controls + cards */
+.iss-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px}
+.iss-header h3{margin:0}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fbar{display:flex;gap:4px;flex-wrap:wrap}
+.fbtn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
+.fbtn.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+.qsearch{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:12.5px;min-width:200px}
+.issue-list{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.issue-card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fcfdff;break-inside:avoid}
+.issue-card[data-sev="critical"],.issue-card[data-sev="major"]{border-left:4px solid #dc2626}
+.issue-card[data-sev="moderate"]{border-left:4px solid #d97706}
+.issue-card[data-sev="minor"]{border-left:4px solid #94a3b8}
+.ic-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.ic-left{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ic-id{font-weight:700;font-size:12.5px;color:#334155}
+.ic-loc{font-size:12.5px;color:var(--mut);font-weight:500}
+.ic-obs{font-size:14px;font-weight:600;margin-bottom:6px}
+.qbox{margin:6px 0 8px;padding:6px 10px;border-left:3px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:12.5px;font-style:italic}
+.ic-body,.ic-cons,.alt-line{font-size:13px;margin:4px 0}
+.fix-box{margin:6px 0;padding:7px 10px;border-radius:7px;background:#eff6ff;border:1px solid #bfdbfe;font-size:13px}
+.fix-lbl{display:inline-block;background:#1d4ed8;color:#fff;font-size:10.5px;font-weight:700;text-transform:uppercase;padding:1px 6px;border-radius:4px;margin-right:6px}
+.task-box{margin-top:8px;padding:7px 10px;border-radius:7px;background:#fffbeb;border:1px dashed #f59e0b;font-size:13px;display:flex;gap:8px;align-items:flex-start}
+.chk{font-size:15px;line-height:1.2;color:#b45309}
+.task-lbl{font-weight:700;color:#92400e;margin-right:4px}
+
+/* Guide & footer */
+.guide{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:16px 0;font-size:13px}
+.guide summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.guide-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px;font-size:12.5px;color:#334155}
+.note{color:var(--mut);font-size:12px}
+footer{margin:18px auto 8px;color:var(--mut);font-size:12px;line-height:1.5}
+.wide td{font-size:12.5px}
+
+@media (max-width:860px){
+  .grid,.scope-grid,.guide-grid{grid-template-columns:1fr}
+}
+@media print{
+  body{background:#fff;padding:0;font-size:12px}
+  .no-print{display:none !important}
+  .card{border:none;padding:0;margin:12px 0;page-break-before:always}
+  .card:first-of-type{page-break-before:auto}
+  .kpi,.issue-card,.verdict-banner,.compact{break-inside:avoid}
+  .guide{border:1px solid #cbd5e1}
+}
 """
-doc = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{e(TITLE)}</title><style>{CSS}</style></head><body>
-<header><h1>{e(TITLE)}</h1>
-<p>Protocol: Scientific Literature Assessment v1.3 (F. J. Stadler). Generated {datetime.datetime.now():%Y-%m-%d %H:%M} from <code>{e(D)}</code>. AI assessment; human verification status shown per record.</p>
-<div class="kpis"><div class="kpi"><b>{len(pubs)}</b>papers assessed</div><div class="kpi"><b>{n_ret}</b>retracted</div>
-<div class="kpi"><b>{n_iss}</b>issues ({n_major} major/critical)</div><div class="kpi"><b>{n_pend}</b>pending human check</div></div></header>
-<main><table class="ov"><tr><th>ID</th><th>Paper</th><th>Title</th><th>Integrity</th><th>Citation recommendation</th><th>Issues</th><th>Human status</th></tr>{''.join(rows)}</table>
-{''.join(cards)}
-<section class="card"><h2>Batch ledger</h2><table><tr>{ledh}</tr>{ledg}</table></section></main>
-<footer>Absence of detected errors is not proof of correctness. Retracted work is never valid evidence. Final scientific interpretation and citation decisions belong to human domain reviewers.</footer>
+
+JS = """
+<script>
+function applyFilters(pid){
+  var box = document.getElementById('issues-' + pid);
+  if(!box) return;
+  var sec = document.getElementById(pid);
+  var active = sec.querySelector('.fbtn.active');
+  var sev = active ? active.getAttribute('data-sev') : 'all';
+  var q = (sec.querySelector('.qsearch')?.value || '').trim().toLowerCase();
+  box.querySelectorAll('.issue-card').forEach(function(el){
+    var okSev = (sev === 'all') || (el.getAttribute('data-sev') === sev);
+    var okQ = !q || el.textContent.toLowerCase().indexOf(q) !== -1;
+    el.style.display = (okSev && okQ) ? '' : 'none';
+  });
+}
+function filterIssues(btn, pid){
+  btn.parentElement.querySelectorAll('.fbtn').forEach(function(b){ b.classList.remove('active'); });
+  btn.classList.add('active');
+  applyFilters(pid);
+}
+function searchIssues(inp, pid){ applyFilters(pid); }
+</script>
+"""
+
+GUIDE = """
+<details class="guide">
+  <summary>How to read this report (Rubric scale, Evidence status &amp; Human verification key)</summary>
+  <div class="guide-grid">
+    <div><b>0–10 Scientific Depth Scale</b><br>9–10 Strong/Outstanding · 7–8 Good/Very Good · 5–6 Moderate · 3–4 Weak · 1–2 Very Weak · 0 Failure · N/A Not applicable/established (missing data is never 0).</div>
+    <div><b>Evidence Status</b><br><i>Demonstrated error</i>: verified directly by calculation or text contradiction. <i>Strongly supported concern</i>: serious methodological gap. <i>Plausible unverified</i> / <i>Ambiguous reporting</i>: needs SI/figure check.</div>
+    <div><b>Human Verification Status</b><br><i>Pending</i>: AI-flagged, awaiting domain review. <i>Verified</i> / <i>Disputed</i> / <i>Resolved</i>: set only by human reviewers (AI never self-certifies).</div>
+  </div>
+</details>
+"""
+
+doc = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(TITLE)}</title><style>{CSS}</style></head><body>
+<header>
+  <div class="hdr-top">
+    <div>
+      <h1>{e(TITLE)}</h1>
+      <p>Protocol: Scientific Literature Assessment v1.3 (F. J. Stadler) · Generated {datetime.datetime.now():%Y-%m-%d %H:%M} · AI-assisted assessment; human verification status shown per record.</p>
+    </div>
+    <button class="print-btn no-print" onclick="window.print()">Print / Save PDF</button>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><b>{len(pubs)}</b><span>papers assessed</span></div>
+    <div class="kpi"><b>{n_ret}</b><span>retracted</span></div>
+    <div class="kpi"><b>{n_iss}</b><span>issues ({n_major} major/critical)</span></div>
+    <div class="kpi"><b>{n_pend}</b><span>pending human check</span></div>
+  </div>
+</header>
+<main>
+  <table class="ov"><tr><th>ID</th><th>Paper</th><th>Title</th><th>Integrity</th><th>Citation recommendation</th><th>Issues</th><th>Human status</th></tr>{''.join(rows)}</table>
+  {''.join(cards)}
+  <section class="card"><h2>Batch Ledger</h2><table><tr>{ledh}</tr>{ledg}</table></section>
+  {GUIDE}
+</main>
+<footer>
+  Absence of detected errors is not proof of correctness. Retracted work is never valid evidence. Final scientific interpretation and citation decisions belong to human domain reviewers.<br>
+  Rubric key: 9–10 strong · 7–8 good · 5–6 moderate · 3–4 weak · 1–2 very weak · N/A not established.
+</footer>
+{JS}
 </body></html>"""
+
 out = os.path.join(D, "assessment_report.html")
 open(out, "w", encoding="utf-8").write(doc)
 print(out)
@@ -166,6 +485,9 @@ if "--pdf" in sys.argv:
     else:
         pdf = out[:-5] + ".pdf"
         uri = "file:///" + os.path.abspath(out).replace("\\", "/").lstrip("/")
-        subprocess.run([browser, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--print-to-pdf={pdf}", uri],
-                       check=True, timeout=120)
+        subprocess.run(
+            [browser, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--print-to-pdf={pdf}", uri],
+            check=True,
+            timeout=120,
+        )
         print(pdf)
