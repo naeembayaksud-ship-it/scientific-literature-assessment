@@ -12,6 +12,7 @@ Works natively across:
 
 ## Key Features
 
+- **Full visual + quantitative assessment by default:** Renders and visually inspects every PDF page and figure (never text-only), audits every cited reference inside the paper (`reference_audit.py`), runs novelty/priority search (`priority_candidates.py`), validates all quotes and schemas (`quote_check.py`, `validate.py`), and always outputs a scannable `assessment_report.html` + `assessment_report.pdf` alongside the 4-line COMPACT chat verdict.
 - **Strict 4-line COMPACT output gate** (`Quality`, `Citation`, `Novelty`, `Recommendation`; target 35–65 words, hard cap 100 words), with full 7-part Detailed Mode + 12-category Scientific Depth Summary on explicit request.
 - **Pure evaluation & pure action:** No journal IF/citation-count prestige proxies; no person names in verdicts or `human_task` (state only what to verify or do); AI can never self-certify `human_status = verified`.
 - **Tested Python 3.11+ stdlib toolchain (`scripts/`, zero API keys required):**
