@@ -123,7 +123,7 @@ def check_dir(d):
             if GRADES[int(m.group(1))] not in grade_part.lower():
                 warn(f"{w}: rubric {r} '{v}' grade word does not match anchor '{GRADES[int(m.group(1))]}'")
             if not expl_part:
-                warn(f"{w}: rubric {r} '{v}' has no per-score explanation; add '— brief plain-language reason'")
+                err(f"{w}: rubric {r} '{v}' is missing a per-score explanation; use 'N / Grade — brief plain-language reason'")
         if p["integrity_status"] not in INTEGRITY:
             err(f"{w}: integrity_status '{p['integrity_status']}' not in {INTEGRITY}")
         if p["integrity_status"] != "not verified" and (not p["integrity_sources"] or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", p["check_date"])):
