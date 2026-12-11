@@ -165,18 +165,95 @@ def split_reasoning(text):
 
 _BOLD_RE = re.compile(r"\*\*([^*]+)\*\*")
 
+_LATEX_SYMS = {
+    r"\eta": "η", r"\omega": "ω", r"\lambda": "λ", r"\alpha": "α", r"\beta": "β",
+    r"\gamma": "γ", r"\delta": "δ", r"\Delta": "Δ", r"\tau": "τ", r"\sigma": "σ",
+    r"\mu": "μ", r"\phi": "φ", r"\theta": "θ", r"\rho": "ρ", r"\epsilon": "ε",
+    r"\varepsilon": "ε", r"\pi": "π", r"\nu": "ν", r"\kappa": "κ", r"\chi": "χ",
+    r"\propto": "∝", r"\approx": "≈", r"\ge": "≥", r"\geq": "≥", r"\le": "≤",
+    r"\leq": "≤", r"\pm": "±", r"\times": "×", r"\cdot": "·", r"\infty": "∞",
+    r"\neq": "≠", r"\sim": "~", r"\circ": "°",
+}
+
+
+def _convert_latex_math(expr):
+    """Convert a simple inline LaTeX math expression into clean offline HTML with symbols/sub/sup."""
+    s = expr.strip()
+    for k, v in _LATEX_SYMS.items():
+        s = re.sub(re.escape(k) + r"(?![A-Za-z])", v, s)
+    s = re.sub(r"\\text\{([^}]*)\}", r"\1", s)
+    s = re.sub(r"\\mathrm\{([^}]*)\}", r"\1", s)
+    # Escape remaining HTML before inserting <sub>/<sup>
+    s = e(s)
+    s = re.sub(r"_\{([^}]+)\}", r"<sub>\1</sub>", s)
+    s = re.sub(r"\^\{([^}]+)\}", r"<sup>\1</sup>", s)
+    s = re.sub(r"_([A-Za-z0-9]+)", r"<sub>\1</sub>", s)
+    s = re.sub(r"\^([\-–−]?[A-Za-z0-9.]+)", r"<sup>\1</sup>", s)
+    return s
+
+
+def _format_plain_sci(segment):
+    """Escape HTML and turn ASCII math/rheology shorthand into proper Unicode symbols + sub/sup."""
+    s = e(segment)
+    # Scientific notation like 9e-15 or 4.1e-15 -> 9 × 10<sup>−15</sup>
+    s = re.sub(r"\b(\d+(?:\.\d+)?)[eE]([+\-−]?\d+)\b", lambda m: f"{m.group(1)} × 10<sup>{m.group(2).replace('-', '−')}</sup>", s)
+    # Comparison & math operators (note: HTML-escaped >= is &gt;=, <= is &lt;=)
+    s = s.replace("&gt;=", "≥").replace("&lt;=", "≤").replace("+-", "±")
+    # Greek words / common rheology variables
+    s = re.sub(r"\beta_?0\b", "η<sub>0</sub>", s)
+    s = re.sub(r"\|\s*eta\*\s*\|", "|η*|", s)
+    s = re.sub(r"\beta\*", "η*", s)
+    s = re.sub(r"\bomega_([A-Za-z0-9]+)\b", r"ω<sub>\1</sub>", s)
+    s = re.sub(r"\bomega\b", "ω", s)
+    s = re.sub(r"\blambda_([A-Za-z0-9]+)\b", r"λ<sub>\1</sub>", s)
+    s = re.sub(r"\blambda\b", "λ", s)
+    s = re.sub(r"\balpha\b", "α", s)
+    s = re.sub(r"\bbeta\b", "β", s)
+    s = re.sub(r"\bgamma\b", "γ", s)
+    s = re.sub(r"\bdelta\b", "δ", s)
+    s = re.sub(r"\btau_([A-Za-z0-9]+)\b", r"τ<sub>\1</sub>", s)
+    s = re.sub(r"\btau\b", "τ", s)
+    s = re.sub(r"\bsigma\b", "σ", s)
+    # Subscripted polymer/chemistry symbols
+    s = re.sub(r"\bM([wncze])\b", r"M<sub>\1</sub>", s)
+    s = re.sub(r"\bT([gvm])\b", r"T<sub>\1</sub>", s)
+    s = re.sub(r"\bE([a])\b", r"E<sub>\1</sub>", s)
+    s = re.sub(r"\bK([1-9])\b", r"K<sub>\1</sub>", s)
+    s = re.sub(r"\blog10\b", "log<sub>10</sub>", s)
+    s = re.sub(r"\bCO2\b", "CO<sub>2</sub>", s)
+    s = re.sub(r"\bH2O\b", "H<sub>2</sub>O", s)
+    # Exponents like ^3.6, ^0.84, ^-1 (including after closing </sub>)
+    s = re.sub(r"\^([\-–−]?\d+(?:\.\d+)?)", lambda m: f"<sup>{m.group(1).replace('-', '−')}</sup>", s)
+    # Clean s^-1 or Pa s2
+    s = re.sub(r"\bPa\s*s2\b", "Pa·s<sup>2</sup>", s)
+    return s
+
+
+def _format_inline_sci(text):
+    """Handle $...$ inline LaTeX spans and plain-text scientific notation."""
+    if not text:
+        return ""
+    parts = []
+    pos = 0
+    for m in re.finditer(r"\$([^$]+)\$", text):
+        parts.append(_format_plain_sci(text[pos:m.start()]))
+        parts.append(_convert_latex_math(m.group(1)))
+        pos = m.end()
+    parts.append(_format_plain_sci(text[pos:]))
+    return "".join(parts)
+
 
 def highlight_prose(text):
-    """Escape HTML and render **markdown bold** as clean <strong> tags (no background highlight)."""
+    """Render **markdown bold** as <strong> and format scientific symbols / inline LaTeX cleanly."""
     if not text:
         return ""
     parts = []
     pos = 0
     for m in _BOLD_RE.finditer(text):
-        parts.append(e(text[pos:m.start()]))
-        parts.append(f'<strong>{e(m.group(1))}</strong>')
+        parts.append(_format_inline_sci(text[pos:m.start()]))
+        parts.append(f"<strong>{_format_inline_sci(m.group(1))}</strong>")
         pos = m.end()
-    parts.append(e(text[pos:]))
+    parts.append(_format_inline_sci(text[pos:]))
     return "".join(parts)
 
 
@@ -246,7 +323,7 @@ for p in pubs:
             iid = f'{pid}-{i["issue_id"]}'
             top3_items.append(
                 f'<li><a href="#{e(iid)}">{pill(i["severity"], "sev-" + i["severity"])} '
-                f'<b>{e(i["location"])}</b>: {e(i["observation"])}</a></li>'
+                f'<b>{e(i["location"])}</b>: {highlight_prose(i["observation"])}</a></li>'
             )
         top3_html = f'<div class="top-issues"><div class="ti-label">Top {min(3, len(its))} key findings to know</div><ul>{"".join(top3_items)}</ul></div>'
 
@@ -254,16 +331,16 @@ for p in pubs:
     if safe_for or avoid_for:
         scope_boxes = '<div class="scope-grid">'
         if safe_for:
-            scope_boxes += f'<div class="scope-box scope-ok"><div class="sb-t">Safe to cite for</div><div>{e(safe_for)}</div></div>'
+            scope_boxes += f'<div class="scope-box scope-ok"><div class="sb-t">Safe to cite for</div><div>{highlight_prose(safe_for)}</div></div>'
         if avoid_for:
-            scope_boxes += f'<div class="scope-box scope-bad"><div class="sb-t">Do NOT cite for</div><div>{e(avoid_for)}</div></div>'
+            scope_boxes += f'<div class="scope-box scope-bad"><div class="sb-t">Do NOT cite for</div><div>{highlight_prose(avoid_for)}</div></div>'
         scope_boxes += "</div>"
 
     verdict_banner = (
         f'<div class="verdict-banner vb-{verdict_cls}">'
         f'<div class="vb-head"><span class="vb-kicker">Bottom Line — Can I Cite This Paper?</span>'
         f'<span class="vb-badge vb-badge-{verdict_cls}">{e(verdict_head)}</span></div>'
-        f'<div class="vb-rec">{e(rec_text)}</div>'
+        f'<div class="vb-rec">{highlight_prose(rec_text)}</div>'
         f'{scope_boxes}{top3_html}</div>'
     )
 
@@ -271,7 +348,7 @@ for p in pubs:
     for lbl, friendly in (("Quality", "Overall Quality"), ("Citation", "How to Cite"), ("Novelty", "What's New"), ("Recommendation", "Final Verdict")):
         val = comp.get(lbl.lower(), "")
         if val:
-            compact_lines += f'<div class="cl"><b>{e(friendly)}</b><span>{e(val)}</span></div>'
+            compact_lines += f'<div class="cl"><b>{e(friendly)}</b><span>{highlight_prose(val)}</span></div>'
 
     rub = "".join(rubric_row(r.replace("_", " ").capitalize(), p.get(r)) for r in RUBRIC)
     meta_items = [
@@ -331,9 +408,9 @@ for p in pubs:
     for x in ev_by[pid]:
         c = cmap.get(x["contribution_id"], {})
         ctab += (
-            f'<tr><td>{e(x["contribution_id"])}</td><td>{e(c.get("precise_contribution"))}</td>'
+            f'<tr><td>{e(x["contribution_id"])}</td><td>{highlight_prose(c.get("precise_contribution", ""))}</td>'
             f'<td>{e(c.get("novelty_class"))}</td><td>{e(x["relationship"])}</td><td>{e(x["location"])}</td>'
-            f'<td>{e(x["evidence"])}<br><small><b>Limits:</b> {e(x["limitations"])}</small></td></tr>'
+            f'<td>{highlight_prose(x["evidence"])}<br><small><b>Limits:</b> {highlight_prose(x["limitations"])}</small></td></tr>'
         )
 
     sev_counts = defaultdict(int)
