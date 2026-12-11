@@ -57,21 +57,82 @@ def integ_kind(s):
     return "bad" if "retract" in s else "warn" if ("concern" in s or "correction" in s or "not verified" in s) else "ok"
 
 
-def score_cell(v):
+def parse_rubric_value(v):
+    """Parse 'N / Grade — explanation', 'N / Grade (explanation)', or 'N/A / reason' into (score_or_None, grade, explanation)."""
     raw = (v or "").strip()
+    if not raw:
+        return None, "N/A", "Not recorded"
+    if raw.upper().startswith("N/A"):
+        rest = raw.split("/", 1)[1].strip() if "/" in raw else ""
+        # Handle 'N/A / Not applicable (review)' or 'N/A / Not applicable — review'
+        sm = re.match(r"^([^—–:;|(]+?)(?:\s*(?:—|–|-|:|;|\|)\s*(.+)|\s*\((.+)\))$", rest)
+        if sm:
+            return None, f"N/A · {sm.group(1).strip()}", (sm.group(2) or sm.group(3) or "").strip()
+        return None, "N/A", rest or "Not applicable"
     n_str = raw.split("/")[0].strip()
     if not n_str.isdigit():
-        return f'<td class="na">{e(raw or "N/A")}</td>'
+        return None, raw, ""
     n = max(0, min(10, int(n_str)))
-    grade = raw.split("/", 1)[1].strip() if "/" in raw else ""
+    rest = raw.split("/", 1)[1].strip() if "/" in raw else ""
+    sm = re.match(r"^([^—–:;|(]+?)(?:\s*(?:—|–|-|:|;|\|)\s*(.+)|\s*\((.+)\))$", rest)
+    grade = (sm.group(1) if sm else rest).strip()
+    expl = ((sm.group(2) or sm.group(3)) if sm else "").strip()
+    return n, grade, expl
+
+
+def rubric_row(label, v):
+    n, grade, expl = parse_rubric_value(v)
+    if n is None:
+        return (
+            f'<tr>'
+            f'<th class="rub-cat">{e(label)}</th>'
+            f'<td class="rub-sc"><span class="na-badge">{e(grade)}</span></td>'
+            f'<td class="rub-why na">{e(expl or "Not applicable for this paper type.")}</td>'
+            f'</tr>'
+        )
     cls = "bar-hi" if n >= 7 else "bar-mid" if n >= 5 else "bar-lo"
+    pill_cls = "ok" if n >= 7 else "warn" if n >= 5 else "bad"
     pct = n * 10
+    expl_html = e(expl) if expl else '<span class="na">No per-score explanation recorded.</span>'
     return (
-        f'<td class="sc-cell">'
+        f'<tr>'
+        f'<th class="rub-cat">{e(label)}</th>'
+        f'<td class="rub-sc">'
         f'<div class="sc-row"><b class="sc-num">{n}/10</b>'
         f'<div class="bar-bg"><div class="bar-fg {cls}" style="width:{pct}%"></div></div>'
-        f'<span class="sc-grade">{e(grade)}</span></div></td>'
+        f'<span class="pill {pill_cls} sc-pill">{e(grade)}</span></div></td>'
+        f'<td class="rub-why">{expl_html}</td>'
+        f'</tr>'
     )
+
+
+def friendly_evidence(ev_status):
+    s = (ev_status or "").strip()
+    low = s.lower()
+    mapping = [
+        ("demonstrated error", "Confirmed error"),
+        ("strongly supported concern", "Strong concern"),
+        ("plausible unverified concern", "Needs verification"),
+        ("ambiguous reporting", "Unclear reporting"),
+        ("alternative interpretation", "Alternative explanation"),
+    ]
+    for k, label in mapping:
+        if low.startswith(k):
+            return label
+    return s or "Recorded finding"
+
+
+def friendly_verdict_badge(rec_text):
+    r = (rec_text or "").lower()
+    if r.startswith("do not cite") or "exclu" in r:
+        return "Do Not Cite"
+    if r.startswith("verify first"):
+        return "Verify Before Citing"
+    if r.startswith("cite with limitations"):
+        return "Cite With Caution"
+    if r.startswith("cite"):
+        return "Safe to Cite"
+    return re.split(r"\s*[-–—:;]\s*", rec_text or "", maxsplit=1)[0].strip() or "See Recommendation"
 
 
 def parse_compact(summary):
@@ -126,7 +187,7 @@ for p in pubs:
     pid = p["paper_id"]
     comp = parse_compact(p.get("summary", ""))
     rec_text = comp.get("recommendation", p.get("citation_recommendation", ""))
-    verdict_head = re.split(r"\s*[-–—:;]\s*", rec_text, maxsplit=1)[0].strip() if rec_text else "See recommendation"
+    verdict_head = friendly_verdict_badge(rec_text)
     verdict_cls = rec_kind(rec_text)
     safe_for, avoid_for = split_citation_scope(comp.get("citation", ""))
 
@@ -140,7 +201,7 @@ for p in pubs:
                 f'<li><a href="#{e(iid)}">{pill(i["severity"], "sev-" + i["severity"])} '
                 f'<b>{e(i["location"])}</b>: {e(i["observation"])}</a></li>'
             )
-        top3_html = f'<div class="top-issues"><div class="ti-label">Top {min(3, len(its))} highest-impact findings</div><ul>{"".join(top3_items)}</ul></div>'
+        top3_html = f'<div class="top-issues"><div class="ti-label">Top {min(3, len(its))} key findings to know</div><ul>{"".join(top3_items)}</ul></div>'
 
     scope_boxes = ""
     if safe_for or avoid_for:
@@ -153,29 +214,30 @@ for p in pubs:
 
     verdict_banner = (
         f'<div class="verdict-banner vb-{verdict_cls}">'
-        f'<div class="vb-head"><span class="vb-kicker">At a Glance — Can I Cite This?</span>'
+        f'<div class="vb-head"><span class="vb-kicker">Bottom Line — Can I Cite This Paper?</span>'
         f'<span class="vb-badge vb-badge-{verdict_cls}">{e(verdict_head)}</span></div>'
         f'<div class="vb-rec">{e(rec_text)}</div>'
         f'{scope_boxes}{top3_html}</div>'
     )
 
     compact_lines = ""
-    for lbl in ("Quality", "Citation", "Novelty", "Recommendation"):
+    for lbl, friendly in (("Quality", "Overall Quality"), ("Citation", "How to Cite"), ("Novelty", "What's New"), ("Recommendation", "Final Verdict")):
         val = comp.get(lbl.lower(), "")
         if val:
-            compact_lines += f'<div class="cl"><b>{lbl}</b><span>{e(val)}</span></div>'
+            compact_lines += f'<div class="cl"><b>{e(friendly)}</b><span>{e(val)}</span></div>'
 
-    rub = "".join(f"<tr><th>{e(r.replace('_', ' ').capitalize())}</th>{score_cell(p.get(r))}</tr>" for r in RUBRIC)
+    rub = "".join(rubric_row(r.replace("_", " ").capitalize(), p.get(r)) for r in RUBRIC)
+    meta_items = [
+        ("Authors", "authors"), ("Dates", "dates"), ("Version", "version"), ("Source file", "source"),
+        ("Full text", "full_text_status"), ("SI", "SI_status"), ("Visual inspection", "visual_status"),
+        ("Classification", "classification"), ("Chemical system", "chemical_system"),
+        ("Exchange mechanism", "exchange_mechanism"), ("Catalyst", "catalyst"), ("Assessment status", "assessment_status"),
+        ("Integrity", "integrity_status"), ("Integrity sources", "integrity_sources"), ("Checked", "check_date"),
+        ("Assessment version", "assessment_version"),
+    ]
     meta = "".join(
-        f"<tr><th>{k}</th><td>{e(p.get(f))}</td></tr>"
-        for k, f in [
-            ("Authors", "authors"), ("Dates", "dates"), ("Version", "version"), ("Source file", "source"),
-            ("Full text", "full_text_status"), ("SI", "SI_status"), ("Visual inspection", "visual_status"),
-            ("Classification", "classification"), ("Chemical system", "chemical_system"),
-            ("Exchange mechanism", "exchange_mechanism"), ("Catalyst", "catalyst"), ("Assessment status", "assessment_status"),
-            ("Integrity", "integrity_status"), ("Integrity sources", "integrity_sources"), ("Checked", "check_date"),
-            ("Assessment version", "assessment_version"),
-        ]
+        f'<div class="meta-item"><span class="meta-k">{k}</span><span class="meta-v">{e(p.get(f) or "—")}</span></div>'
+        for k, f in meta_items
     )
 
     issue_cards = []
@@ -183,36 +245,37 @@ for p in pubs:
         iid = f'{pid}-{i["issue_id"]}'
         reason_main, corr_text = split_reasoning(i.get("reasoning", ""))
         corr_box = (
-            f'<div class="fix-box"><span class="fix-lbl">Proposed fix</span> {e(corr_text)}</div>'
+            f'<div class="fix-box"><span class="fix-lbl">Likely correct value / fix</span> {e(corr_text)}</div>'
             if corr_text else ""
         )
         alt_box = (
-            f'<div class="alt-line"><b>Alternative / context:</b> {e(i.get("alternatives"))}</div>'
+            f'<div class="alt-line"><b>Other possible explanation:</b> {e(i.get("alternatives"))}</div>'
             if (i.get("alternatives") or "").strip() and i.get("alternatives") != "null" else ""
         )
         quote_html = (
-            f'<blockquote class="qbox">“{e(i.get("claim"))}”</blockquote>'
+            f'<blockquote class="qbox"><span class="q-lbl">Exact quote from paper:</span> “{e(i.get("claim"))}”</blockquote>'
             if (i.get("claim") or "").strip() else ""
         )
         task_html = (
             f'<div class="task-box"><span class="chk">&#9744;</span> '
-            f'<div><span class="task-lbl">Verification action</span> {e(i.get("human_task"))} '
+            f'<div><span class="task-lbl">What to verify before citing:</span> {e(i.get("human_task"))} '
             f'{pill(i["human_status"], "warn" if i["human_status"] == "pending" else "ok")}</div></div>'
             if (i.get("human_task") or "").strip() else ""
         )
+        ev_label = friendly_evidence(i.get("evidence_status"))
         issue_cards.append(
             f'<article class="issue-card" id="{e(iid)}" data-sev="{e(i["severity"])}">'
             f'<div class="ic-head">'
             f'<div class="ic-left"><span class="ic-id">{e(i["issue_id"])}</span>'
             f'{pill(i["severity"], "sev-" + i["severity"])}'
             f'<span class="ic-loc">{e(i["location"])}</span></div>'
-            f'<div class="ic-right">{pill(i["evidence_status"], "ev-pill")}</div>'
+            f'<div class="ic-right"><span class="pill ev-pill" title="Protocol status: {e(i["evidence_status"])}">{e(ev_label)}</span></div>'
             f'</div>'
             f'<div class="ic-obs">{e(i["observation"])}</div>'
             f'{quote_html}'
-            f'<div class="ic-body"><b>Why this matters:</b> {e(reason_main)}</div>'
+            f'<div class="ic-body"><b>Why this is a problem:</b> {e(reason_main)}</div>'
             f'{corr_box}'
-            f'<div class="ic-cons"><b>Consequence:</b> {e(i["consequence"])}</div>'
+            f'<div class="ic-cons"><b>Impact if cited uncritically:</b> {e(i["consequence"])}</div>'
             f'{alt_box}'
             f'{task_html}'
             f'</article>'
@@ -240,22 +303,23 @@ for p in pubs:
 <h2><span class="pid-tag">{e(pid)}</span> {e(p["title"])}</h2>
 {verdict_banner}
 <div class="compact">{compact_lines}</div>
-<div class="grid">
-  <div>
-    <h3>Scientific Depth Summary</h3>
-    <table class="rub">{rub}</table>
-    <p class="note">No arithmetic overall score — categories are independent (protocol v1.3). Bars: green ≥7 (good–strong), amber 5–6 (moderate), red ≤4 (weak).</p>
-  </div>
-  <div>
-    <h3>Identity &amp; Inspection Scope</h3>
-    <table class="meta">{meta}</table>
-  </div>
+<div class="rub-wrap">
+  <h3>Scientific Depth Summary (Score + Explanation)</h3>
+  <p class="note" style="margin:0 0 8px">Each category is scored independently from 0–10 (no overall average). <b>Green 7–10</b> = solid/strong &middot; <b>Amber 5–6</b> = moderate/mixed &middot; <b>Red 0–4</b> = weak/problematic &middot; <b>N/A</b> = not applicable or not reported (missing data is never 0).</p>
+  <table class="rub">
+    <thead><tr><th style="width:23%">Category</th><th style="width:31%">Score &amp; Grade</th><th>Why This Score</th></tr></thead>
+    <tbody>{rub}</tbody>
+  </table>
+</div>
+<div class="meta-wrap">
+  <h3>Paper Identity &amp; Inspection Scope</h3>
+  <div class="meta-grid">{meta}</div>
 </div>
 <div class="iss-header">
-  <h3>Claims &amp; Issues ({len(its)})</h3>
+  <h3>Detailed Findings — What Was Found &amp; What To Do ({len(its)})</h3>
   <div class="controls no-print">
     <div class="fbar">{"".join(filter_btns)}</div>
-    <input class="qsearch" type="search" placeholder="Filter issues by keyword..." oninput="searchIssues(this,'{e(pid)}')">
+    <input class="qsearch" type="search" placeholder="Filter findings by keyword..." oninput="searchIssues(this,'{e(pid)}')">
   </div>
 </div>
 <div class="issue-list" id="issues-{e(pid)}">{"".join(issue_cards) or '<p class="note">No issues recorded.</p>'}</div>
@@ -381,19 +445,25 @@ small{color:var(--mut)}
 .compact{border-left:4px solid var(--acc);background:var(--accb);padding:10px 14px;border-radius:6px;margin-bottom:14px;break-inside:avoid}
 .cl{display:grid;grid-template-columns:125px 1fr;gap:8px;margin:3px 0;font-size:13px}
 
-/* Rubric + meta grid */
-.grid{display:grid;grid-template-columns:1.05fr 1.25fr;gap:18px;align-items:start}
-.rub th{width:46%;font-weight:500;font-size:12.5px}
-.sc-cell{padding:5px 8px}
-.sc-row{display:grid;grid-template-columns:36px 1fr 76px;align-items:center;gap:8px}
+/* Rubric + meta */
+.rub-wrap{margin:16px 0;break-inside:avoid}
+.rub th.rub-cat{font-weight:600;font-size:12.5px;background:#f8fafc;color:var(--ink)}
+.rub td.rub-sc{padding:6px 10px;white-space:nowrap}
+.rub td.rub-why{font-size:12.5px;color:#273444;line-height:1.45}
+.sc-row{display:grid;grid-template-columns:36px 1fr auto;align-items:center;gap:8px}
 .sc-num{font-size:12.5px}
-.bar-bg{height:8px;background:#e5e7eb;border-radius:999px;overflow:hidden}
+.bar-bg{height:8px;background:#e5e7eb;border-radius:999px;overflow:hidden;min-width:72px}
 .bar-fg{height:100%;border-radius:999px}
 .bar-hi{background:#16a34a}.bar-mid{background:#d97706}.bar-lo{background:#dc2626}
-.sc-grade{font-size:11.5px;color:var(--mut);text-align:right}
+.sc-pill{font-size:11px;padding:1px 7px;margin:0}
+.na-badge{display:inline-block;background:#f1f5f9;color:var(--mut);border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600}
 .na{color:var(--mut);font-size:12px}
-.meta th{width:30%;font-weight:500;font-size:12.5px}
-.meta td{font-size:12.5px;word-break:break-word}
+.meta-wrap{margin:14px 0 18px;break-inside:avoid}
+.meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.meta-item{display:grid;grid-template-columns:138px 1fr;gap:8px;font-size:12.5px;padding:2px 0;border-bottom:1px dashed #e2e8f0}
+.meta-k{color:var(--mut);font-weight:600}
+.meta-v{color:var(--ink);word-break:break-word}
+.q-lbl{font-style:normal;font-weight:600;color:var(--mut);margin-right:4px}
 
 /* Pills */
 .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;margin:1px 2px 1px 0;white-space:nowrap}
@@ -441,14 +511,14 @@ footer{margin:18px auto 8px;color:var(--mut);font-size:12px;line-height:1.5}
 .wide td{font-size:12.5px}
 
 @media (max-width:860px){
-  .grid,.scope-grid,.guide-grid{grid-template-columns:1fr}
+  .meta-grid,.scope-grid,.guide-grid{grid-template-columns:1fr}
 }
 @media print{
   body{background:#fff;padding:0;font-size:12px}
   .no-print{display:none !important}
   .card{border:none;padding:0;margin:12px 0;page-break-before:always}
   .card:first-of-type{page-break-before:auto}
-  .kpi,.issue-card,.verdict-banner,.compact{break-inside:avoid}
+  .kpi,.issue-card,.verdict-banner,.compact,.rub-wrap,.meta-wrap,tr{break-inside:avoid}
   .guide{border:1px solid #cbd5e1}
 }
 """

@@ -4,6 +4,7 @@ Usage: py -3.11 -I validate.py <assessment_dir>          -> checks all CSV table
 Exit 1 on any ERROR. WARN does not fail (compact text 66-100 words, allowed for consequential limitations; over 100 is an ERROR).
 """
 import csv, os, re, sys
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 RUBRIC = ["materials_synthesis", "experimental_characterization", "data_processing", "experimental_design",
           "scientific_originality", "quantitative_reasoning", "physical_mechanistic_understanding",
@@ -109,13 +110,20 @@ def check_dir(d):
         w = f"publications {p['paper_id']}"
         for r in RUBRIC:
             v = p[r].strip()
-            m = re.fullmatch(r"(\d{1,2}) / (.+)", v)
             if v.startswith("N/A /"):
                 continue
+            m = re.fullmatch(r"(\d{1,2}) / (.+)", v)
             if not m or not 0 <= int(m.group(1)) <= 10:
-                err(f"{w}: rubric {r} '{v}' not 'N / Grade' or 'N/A / reason'"); continue
-            if GRADES[int(m.group(1))] not in m.group(2).lower():
+                err(f"{w}: rubric {r} '{v}' not 'N / Grade — explanation' or 'N/A / reason'"); continue
+            rest = m.group(2).strip()
+            # Split grade from explanation on '—', '–', ' - ', ':', ';', '|', or parenthetical '(...)'
+            sm = re.match(r"^([^—–:;|(]+?)(?:\s*(?:—|–|-|:|;|\|)\s*(.+)|\s*\((.+)\))$", rest)
+            grade_part = (sm.group(1) if sm else rest).strip()
+            expl_part = ((sm.group(2) or sm.group(3)) if sm else "").strip()
+            if GRADES[int(m.group(1))] not in grade_part.lower():
                 warn(f"{w}: rubric {r} '{v}' grade word does not match anchor '{GRADES[int(m.group(1))]}'")
+            if not expl_part:
+                warn(f"{w}: rubric {r} '{v}' has no per-score explanation; add '— brief plain-language reason'")
         if p["integrity_status"] not in INTEGRITY:
             err(f"{w}: integrity_status '{p['integrity_status']}' not in {INTEGRITY}")
         if p["integrity_status"] != "not verified" and (not p["integrity_sources"] or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", p["check_date"])):
