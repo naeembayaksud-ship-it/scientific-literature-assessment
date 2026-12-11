@@ -1,7 +1,6 @@
 ---
 name: scientific-literature-assessment
 description: Critically assess scientific papers before citing them — quality, quantitative/equation errors, novelty and priority, retraction/correction status, and citation fitness — for one paper, a corpus of thousands, or a review manuscript's citations. Florian Stadler protocol v1.3 with tested stdlib Python scripts; default output is exactly 4 lines (Quality/Citation/Novelty/Recommendation). Works across Claude Code, ChatGPT (Custom GPT / Projects / Codex), Antigravity, and Hermes.
-license: MIT
 compatibility: Python 3.11+ (standard library only; optional PyMuPDF for direct PDF quote checks). Cross-platform (Windows, macOS, Linux, ChatGPT Code Interpreter).
 ---
 
