@@ -19,6 +19,7 @@ Works natively across:
   - `integrity_check.py` — Crossref `updated-by` (includes Retraction Watch) + OpenAlex `is_retracted` (single DOI or 50-DOI batches).
   - `reference_audit.py` — Audits every reference cited *inside* a paper for retractions, expressions of concern, corrections, missing DOIs, preprints, and unindexed/questionable venues (auto-rendered into `assessment_report.html` + `.pdf`).
   - `corpus_pipeline.py` — Mode 2 deduplication (RIS/BibTeX), local PDF matching, resumable integrity cache.
+  - `categorize_collection.py` — Systematic paper-collection audit & two-level categorization (`Broad Topic` -> `Subsection`) with SHA-256 duplicate detection, cryptic-filename normalization, OpenAlex enrichment, Crossref/OpenAlex integrity checks, interactive HTML report, editable CSV manifest, and reversible `--apply copy|move|rename` + `--undo`.
   - `relevance_screen.py` — Transparent term-profile screening (`include`/`maybe`/`exclude`) with holdout recall reporting.
   - `priority_candidates.py` — Mode 3 earlier-candidate retrieval from paper references + OpenAlex up to publication date.
   - `cite_audit.py` — Mode 4 manuscript claim-to-reference audit (`.docx` APA a/b + author-count disambiguation).
@@ -61,10 +62,12 @@ git clone https://github.com/naeembayaksud-ship-it/scientific-literature-assessm
 # macOS / Linux
 python3 scripts/test_validate.py
 python3 scripts/test_sheet_sync.py
+python3 scripts/test_categorize_collection.py
 
 # Windows
 py -3.11 -I scripts/test_validate.py
 py -3.11 -I scripts/test_sheet_sync.py
+py -3.11 -I scripts/test_categorize_collection.py
 ```
 
 ---

@@ -1,0 +1,287 @@
+{
+  "name": "vitrimer-composites-taxonomy",
+  "description": "Two-level Broad Topic -> Subsection taxonomy for vitrimer and fiber-reinforced composite literature.",
+  "min_topic_score": 4,
+  "high_confidence_score": 10,
+  "medium_confidence_score": 6,
+  "unassigned_topic": "99_Uncategorized_Needs_Review",
+  "unassigned_subsection": "99a_Unassigned",
+  "topics": [
+    {
+      "id": "01_Conventional_Composites",
+      "label": "Conventional Fiber Composites & Trade-Offs",
+      "terms": {
+        "thermoplastic composite|thermoplastic matrix|PEEK|PEKK|PPS|polyamide|PA6|polypropylene": 4,
+        "conventional thermoset|epoxy composite|autoclave|prepreg|out-of-autoclave": 2,
+        "fiber-reinforced|fibre-reinforced|CFRP|GFRP|FRP|laminate|continuous rovings": 2
+      },
+      "negative_terms": {
+        "vitrimer|covalent adaptable|dynamic covalent|transesterification|disulfide exchange|imine|boronic": -5
+      },
+      "subsections": [
+        {
+          "id": "01a_Thermoplastic_Composites",
+          "label": "Thermoplastic Fiber Composites",
+          "terms": {
+            "thermoplastic composite|thermoplastic matrix|recycled carbon fib(?:er|re) PPS|PEEK|PEKK|PPS|polyamide|polypropylene|in-situ polymerization|commingled|stamp forming|thermoforming": 5,
+            "melt impregnation|tape placement|automated fiber placement|induction welding|ultrasonic welding": 3
+          }
+        },
+        {
+          "id": "01b_Thermoset_Composites_and_Curing",
+          "label": "Thermoset Composites, Cure Kinetics & Durability",
+          "terms": {
+            "cure kinetics|chemo-rheolog|chemoviscosity|gel point|curing|epoxy resin|thermoset matrix|creep rupture|fatigue": 4,
+            "resin transfer|RTM|vacuum infusion|VARTM|autoclave|filament winding|pultrusion": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "02_Vitrimer_Chemistry_and_Dynamic_Networks",
+      "label": "Vitrimer Chemistry & Dynamic Covalent Networks",
+      "terms": {
+        "vitrimer|covalent adaptable network|\\bCANs?\\b": 3,
+        "dynamic covalent|bond exchange|associative exchange|dissociative exchange|exchange reaction": 3,
+        "synthesis|monomer|catalyst|hardener|curing agent|crosslinker": 2
+      },
+      "subsections": [
+        {
+          "id": "02a_Foundations_and_CAN_Concepts",
+          "label": "Foundations, Reviews & General CAN Concepts",
+          "terms": {
+            "silica-like|malleable|organic networks|covalent adaptable networks?|vitrimers?:|perspective|tutorial|user guide|how to characterize|fundamentals|overview|review": 4,
+            "associative versus dissociative|topological transition|glass-forming": 3
+          }
+        },
+        {
+          "id": "02b_Transesterification",
+          "label": "Transesterification Vitrimers",
+          "terms": {
+            "transesterification|ester exchange|carboxylate|anhydride|fatty acid|carboxylic acid|hydroxy ester|epoxy-acid|epoxy-anhydride": 6,
+            "zinc acetate|Zn\\(acac\\)2|TBD|internal catalys|self-catalytic|catalyst-free transesterification": 3
+          }
+        },
+        {
+          "id": "02c_Disulfide_Exchange",
+          "label": "Disulfide & Sulfur-Based Exchange",
+          "terms": {
+            "disulfide|disulphide|4-AFD|2-AFD|aromatic disulfide|aliphatic disulfide|thiol-disulfide|thioester|polysulfide": 6,
+            "S-S bond|metathesis.*disulfide": 4
+          }
+        },
+        {
+          "id": "02d_Imine_and_Vinylogous_Urethane",
+          "label": "Imine, Schiff Base & Vinylogous Urethane",
+          "terms": {
+            "\\bimine\\b|polyimine|Schiff base|transimination|imine metathesis|vanillin.*imine|aldehyde.*amine": 6,
+            "vinylogous urethane|vinylogous urea|transamination|enaminone|transcarbamoylation|carbamate|polyurethane vitrimer": 6
+          }
+        },
+        {
+          "id": "02e_Boronic_Ester_Exchange",
+          "label": "Boronic Ester & Boroxine Exchange",
+          "terms": {
+            "boronic ester|boronate|boroxine|dioxaborolane|B-O bond|boron-oxygen": 7
+          }
+        },
+        {
+          "id": "02f_Diels_Alder_and_Reversible",
+          "label": "Diels-Alder & Dissociative Reversible Networks",
+          "terms": {
+            "Diels-Alder|Diels–Alder|furan-maleimide|furan.*maleimide|retro-Diels|oxime-urethane|hindered urea|dissociative": 6
+          }
+        },
+        {
+          "id": "02g_Siloxane_Phosphate_and_Emerging",
+          "label": "Siloxane, Silyl Ether, Phosphate & Emerging Chemistries",
+          "terms": {
+            "siloxane|silyl ether|transalkylation|triazolium|olefin metathesis|phosphate ester|phosphonate|acetal|hemiacetal|diketoenamine|PDK|benzoxazine|polybenzoxazine": 6
+          }
+        },
+        {
+          "id": "02h_Catalyst_Engineering_and_Activation",
+          "label": "Catalyst Engineering & Internal Activation",
+          "terms": {
+            "catalyst-free|internal catalys|neighboring group|neighbouring group|self-cataly|tertiary amine|Lewis acid|organocatalyst|photothermal|photo-induced|Joule heating": 5,
+            "activation energy|catalytic|α–CF3|alpha-CF3": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "03_Network_Architecture_and_Rheology",
+      "label": "Network Architecture, Rheology & Structure-Property",
+      "terms": {
+        "rheolog|viscoelastic|stress relaxation|creep|topology freezing|\\bTv\\b|Arrhenius|activation energy": 3,
+        "crosslink density|network architecture|stoichiometry|phase separation|microscopic|chain dynamics": 3
+      },
+      "subsections": [
+        {
+          "id": "03a_Crosslink_Density_and_Stoichiometry",
+          "label": "Crosslink Density, Stoichiometry & Network Design",
+          "terms": {
+            "crosslink density|cross-link density|stoichiometr|permanent crosslink|dual network|hybrid network|functionality|free volume|network structure": 5
+          }
+        },
+        {
+          "id": "03b_Topology_Heterogeneity_and_Modeling",
+          "label": "Topology, Heterogeneity & Constitutive Modeling",
+          "terms": {
+            "molecular dynamics|coarse-grained|constitutive model|phase separation|heterogeneit|microscopic|neutron scattering|dielectric|topological transition|kinetic model|Monte Carlo": 6
+          }
+        },
+        {
+          "id": "03c_Stress_Relaxation_Creep_and_Viscoelasticity",
+          "label": "Stress Relaxation, Creep, Tv & Viscoelasticity",
+          "terms": {
+            "stress relaxation|creep resistance|creep|topology freezing|viscoelastic|time-temperature superposition|TTS|Maxwell|stretched exponential|KWW|rheology|zero-shear viscosity": 6,
+            "glass transition|Tg|Tv|thermal stability|DMA|dilatometry": 3
+          }
+        },
+        {
+          "id": "03d_Strength_Toughness_Flame_and_Durability",
+          "label": "Strength, Toughness, Flame Retardancy & Durability",
+          "terms": {
+            "fracture toughness|toughness|impact strength|flame retard|fire retard|hydrolytic stability|moisture|aging|fatigue|high-Tg|high Tg": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "04_Processing_Welding_Repair_and_Reprocessing",
+      "label": "Processing, Welding, Repair & Reprocessing",
+      "terms": {
+        "welding|joining|self-healing|self healing|repair|reprocess|thermoforming|extrusion|3D printing|additive manufacturing": 4
+      },
+      "subsections": [
+        {
+          "id": "04a_Bulk_Processing_Extrusion_and_AM",
+          "label": "Bulk Processing, Extrusion, Thermoforming & 3D Printing",
+          "terms": {
+            "melt extrusion|extrusion|injection molding|compression molding|3D print|additive manufacturing|DLP|SLA|DIW|frontal polymerization|thermoforming|reshaping": 6
+          }
+        },
+        {
+          "id": "04b_Welding_and_Joining",
+          "label": "Welding, Joining & Adhesive Bonding",
+          "terms": {
+            "welding|weld|lap shear|single-lap|joining|adhesive|bondline|co-curing|surface degradation assisted welding|ultrasonic welding|induction welding": 6
+          }
+        },
+        {
+          "id": "04c_Self_Healing_and_Structural_Repair",
+          "label": "Self-Healing & Structural Repair",
+          "terms": {
+            "self-heal|self heal|repairable|crack healing|delamination repair|damage repair|healing efficiency|autonomous healing": 6
+          }
+        },
+        {
+          "id": "04d_Repeated_Reprocessing",
+          "label": "Repeated Mechanical Reprocessing & Malleability",
+          "terms": {
+            "reprocess|re-process|reprocessability|multiple cycles|remold|malleability|hot pressing|grinding.*molding": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "05_Vitrimer_Fiber_Composites",
+      "label": "Vitrimer-Based Fiber-Reinforced Composites",
+      "terms": {
+        "vitrimer composite|vitrimer.*composite|composite.*vitrimer|CFRP|GFRP|carbon fib(?:er|re)|glass fib(?:er|re)|natural fib(?:er|re)|flax|basalt|laminate|prepreg": 4
+      },
+      "subsections": [
+        {
+          "id": "05a_Fiber_Matrix_Interface_and_Impregnation",
+          "label": "Fiber-Matrix Interface, Sizing & Impregnation",
+          "terms": {
+            "interfacial|interface|sizing|surface modification|impregnation|wetting|IFSS|microbond|pull-out|transverse|mode-I interfacial|boronic ester interface": 6
+          }
+        },
+        {
+          "id": "05b_Composite_Manufacturing_and_Forming",
+          "label": "Vitrimer Composite Manufacturing & Thermoforming",
+          "terms": {
+            "resin transfer|RTM|VARTM|vacuum infusion|prepreg|out-of-autoclave|filament winding|pultrusion|reformable|thermoformable|stamp forming|overmolding|liquid composite molding": 6
+          }
+        },
+        {
+          "id": "05c_Composite_Mechanical_and_Interlaminar",
+          "label": "Mechanical, Interlaminar Fracture & Structural Performance",
+          "terms": {
+            "interlaminar|ILSS|DCB|mode I|mode II|delamination|flexural|tensile.*composite|laminate.*mechanical|impact.*composite|fatigue.*composite": 6
+          }
+        },
+        {
+          "id": "05d_Composite_Reviews_and_Applications",
+          "label": "Vitrimer Composite Overviews & Structural Applications",
+          "terms": {
+            "vitrimer composites.*review|vitrimer composites.*overview|fiber-reinforced vitrimer|fibre-reinforced vitrimer|aerospace|automotive|wind blade|structural composite": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "06_Recycling_Fiber_Recovery_and_End_of_Life",
+      "label": "Recycling, Fiber Recovery & End-of-Life",
+      "terms": {
+        "recycl|end-of-life|end of life|solvolysis|depolymeriz|pyrolysis|fiber recovery|fibre recovery|reclaim|closed-loop|upcycl": 4
+      },
+      "subsections": [
+        {
+          "id": "06a_Chemical_Depolymerization_and_Solvolysis",
+          "label": "Chemical Depolymerization, Solvolysis & Closed-Loop Recovery",
+          "terms": {
+            "solvolysis|glycolysis|alcoholysis|aminolysis|acidolysis|hydrolysis|depolymeriz|catalytic disconnection|closed-loop|chemical recycling|degradable thermoset|degradation.*recovery": 6
+          }
+        },
+        {
+          "id": "06b_Fiber_Recovery_and_Matrix_Separation",
+          "label": "Carbon/Glass Fiber Recovery & Matrix Separation",
+          "terms": {
+            "fiber recovery|fibre recovery|reclaimed carbon|recycled carbon fib(?:er|re)|recycled glass fib(?:er|re)|matrix.*separation|dissolution.*fib(?:er|re)|non-destructive.*recovery": 6
+          }
+        },
+        {
+          "id": "06c_Conventional_Composite_Recycling",
+          "label": "Conventional Composite Recycling (Pyrolysis, Mechanical, Fluidized Bed)",
+          "terms": {
+            "pyrolysis|fluidized bed|mechanical recycling|shredding|grinding|supercritical|subcritical|thermoset recycling|CFRP recycling|composite waste": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "07_Sustainability_Circularity_and_Scalability",
+      "label": "Sustainability, Circularity, LCA & Industrial Scalability",
+      "terms": {
+        "circular economy|sustainability|life cycle|LCA|techno-economic|TEA|planetary boundaries|policy|critical raw materials|wind turbine|wind energy|offshore wind": 5
+      },
+      "subsections": [
+        {
+          "id": "07a_Circular_Economy_and_Policy",
+          "label": "Circular Economy, Planetary Boundaries & Policy",
+          "terms": {
+            "circular economy|circular plastics|planetary boundaries|EU policy|critical raw materials|regulation|waste management|plastic waste": 6,
+            "sustainability|sustainable development": 3
+          }
+        },
+        {
+          "id": "07b_LCA_and_Techno_Economic",
+          "label": "Life-Cycle Assessment (LCA) & Techno-Economic Analysis (TEA)",
+          "terms": {
+            "life cycle assessment|life-cycle assessment|life cycle analysis|life-cycle analysis|life cycle impact|\\bLCA\\b|techno-economic|\\bTEA\\b|carbon footprint|greenhouse gas|embodied energy|cost analysis|environmental impact|environmental assessment": 8
+          }
+        },
+        {
+          "id": "07c_Wind_Energy_and_Scalability",
+          "label": "Wind Turbine Blades, Aerospace Demand & Scalability",
+          "terms": {
+            "wind turbine|wind blade|offshore wind|rotor blade|decommissioning|material requirements|technology readiness|TRL|industrial scale|scalability": 6
+          }
+        }
+      ]
+    }
+  ]
+}
