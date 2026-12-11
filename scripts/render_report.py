@@ -93,7 +93,7 @@ def rubric_row(label, v):
     cls = "bar-hi" if n >= 7 else "bar-mid" if n >= 5 else "bar-lo"
     pill_cls = "ok" if n >= 7 else "warn" if n >= 5 else "bad"
     pct = n * 10
-    expl_html = e(expl) if expl else '<span class="na">No per-score explanation recorded.</span>'
+    expl_html = highlight_prose(expl) if expl else '<span class="na">No per-score explanation recorded.</span>'
     return (
         f'<tr>'
         f'<th class="rub-cat">{e(label)}</th>'
@@ -161,6 +161,64 @@ def split_reasoning(text):
     if not m:
         return t.strip(), ""
     return t[:m.start()].strip(), t[m.end():].strip()
+
+
+# Auto-highlight key scientific anchors (figures, tables, equations, pages, numbers+units, **bold**)
+_AUTO_KW = re.compile(
+    r"(\*\*[^*]+\*\*"
+    r"|\b(?:Figs?\.|Tables?|Eqs?\.|pp?\.)\s*\d+[a-zA-Z0-9–\-]*"
+    r"|\b(?:[A-Z]\d)\b"
+    r"|\b(?:Mc|Mw|Mn|Mz|Tg|Tv|eta0|lambda|K\d)\s*(?:=|∝|>=|<=)?\s*[\d.,eE^\-–]+(?:\s*(?:g/mol|Pa\s*s\d?|%|°C|K|s|kJ/mol|MPa|GPa))?"
+    r"|\b\d+(?:[.,]\d+)?(?:\s*(?:%|g/mol|Pa\s*s\d?|°C|kJ/mol|MPa|GPa|wt%|mol%))\b)",
+)
+
+
+def highlight_prose(text):
+    """Escape HTML and softly highlight **markdown keywords** and key quantitative/location anchors."""
+    if not text:
+        return ""
+    parts = []
+    pos = 0
+    for m in _AUTO_KW.finditer(text):
+        parts.append(e(text[pos:m.start()]))
+        tok = m.group(0)
+        if tok.startswith("**") and tok.endswith("**"):
+            parts.append(f'<mark class="kw">{e(tok[2:-2])}</mark>')
+        else:
+            parts.append(f'<span class="kw-soft">{e(tok)}</span>')
+        pos = m.end()
+    parts.append(e(text[pos:]))
+    return "".join(parts)
+
+
+def ensure_sentence(s):
+    s = (s or "").strip()
+    if not s:
+        return ""
+    if s[-1] not in ".!?":
+        s += "."
+    return s
+
+
+def build_human_narrative(obs, reason, cons, alt):
+    """Combine observation, reasoning, consequence, and alternative into one natural, flowing human paragraph."""
+    chunks = []
+    if obs:
+        chunks.append(ensure_sentence(obs))
+    if reason:
+        chunks.append(ensure_sentence(reason))
+    if cons:
+        c = ensure_sentence(cons)
+        # Flow naturally into the impact sentence
+        if not re.match(r"^(Because|As a result|Therefore|This means|Consequently|In practice|For citation)", c, re.I):
+            c = "In practice, " + c[0].lower() + c[1:] if len(c) > 1 and not c[:2].isupper() else "In practice, " + c
+        chunks.append(c)
+    if alt and alt.strip().lower() not in ("none", "null", "n/a", "-"):
+        a = ensure_sentence(alt)
+        if not re.match(r"^(However|Alternatively|Note that|On the other hand)", a, re.I):
+            a = "Alternatively, " + a[0].lower() + a[1:] if len(a) > 1 and not a[:2].isupper() else "Alternatively, " + a
+        chunks.append(a)
+    return highlight_prose(" ".join(chunks))
 
 
 # Overview table rows
@@ -244,21 +302,23 @@ for p in pubs:
     for i in its:
         iid = f'{pid}-{i["issue_id"]}'
         reason_main, corr_text = split_reasoning(i.get("reasoning", ""))
+        narrative = build_human_narrative(
+            i.get("observation", ""),
+            reason_main,
+            i.get("consequence", ""),
+            i.get("alternatives", ""),
+        )
         corr_box = (
-            f'<div class="fix-box"><span class="fix-lbl">Likely correct value / fix</span> {e(corr_text)}</div>'
+            f'<div class="fix-box"><span class="fix-lbl">Suggested fix</span> {highlight_prose(corr_text)}</div>'
             if corr_text else ""
         )
-        alt_box = (
-            f'<div class="alt-line"><b>Other possible explanation:</b> {e(i.get("alternatives"))}</div>'
-            if (i.get("alternatives") or "").strip() and i.get("alternatives") != "null" else ""
-        )
         quote_html = (
-            f'<blockquote class="qbox"><span class="q-lbl">Exact quote from paper:</span> “{e(i.get("claim"))}”</blockquote>'
+            f'<blockquote class="qbox"><span class="q-lbl">Quote in paper:</span> “{e(i.get("claim"))}”</blockquote>'
             if (i.get("claim") or "").strip() else ""
         )
         task_html = (
             f'<div class="task-box"><span class="chk">&#9744;</span> '
-            f'<div><span class="task-lbl">What to verify before citing:</span> {e(i.get("human_task"))} '
+            f'<div><span class="task-lbl">Next step:</span> {highlight_prose(i.get("human_task", ""))} '
             f'{pill(i["human_status"], "warn" if i["human_status"] == "pending" else "ok")}</div></div>'
             if (i.get("human_task") or "").strip() else ""
         )
@@ -271,12 +331,9 @@ for p in pubs:
             f'<span class="ic-loc">{e(i["location"])}</span></div>'
             f'<div class="ic-right"><span class="pill ev-pill" title="Protocol status: {e(i["evidence_status"])}">{e(ev_label)}</span></div>'
             f'</div>'
-            f'<div class="ic-obs">{e(i["observation"])}</div>'
+            f'<p class="ic-prose">{narrative}</p>'
             f'{quote_html}'
-            f'<div class="ic-body"><b>Why this is a problem:</b> {e(reason_main)}</div>'
             f'{corr_box}'
-            f'<div class="ic-cons"><b>Impact if cited uncritically:</b> {e(i["consequence"])}</div>'
-            f'{alt_box}'
             f'{task_html}'
             f'</article>'
         )
@@ -493,6 +550,9 @@ small{color:var(--mut)}
 .ic-id{font-weight:700;font-size:12.5px;color:#334155}
 .ic-loc{font-size:12.5px;color:var(--mut);font-weight:500}
 .ic-obs{font-size:14px;font-weight:600;margin-bottom:6px}
+.ic-prose{font-size:13.5px;line-height:1.62;color:#1e293b;margin:4px 0 8px}
+mark.kw{background:#fef08a;color:#0f172a;font-weight:600;padding:0 4px;border-radius:3px}
+.kw-soft{background:#eff6ff;color:#1e3a8a;font-weight:600;padding:0 4px;border-radius:3px}
 .qbox{margin:6px 0 8px;padding:6px 10px;border-left:3px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:12.5px;font-style:italic}
 .ic-body,.ic-cons,.alt-line{font-size:13px;margin:4px 0}
 .fix-box{margin:6px 0;padding:7px 10px;border-radius:7px;background:#eff6ff;border:1px solid #bfdbfe;font-size:13px}
