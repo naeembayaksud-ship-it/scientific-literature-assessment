@@ -163,29 +163,18 @@ def split_reasoning(text):
     return t[:m.start()].strip(), t[m.end():].strip()
 
 
-# Auto-highlight key scientific anchors (figures, tables, equations, pages, numbers+units, **bold**)
-_AUTO_KW = re.compile(
-    r"(\*\*[^*]+\*\*"
-    r"|\b(?:Figs?\.|Tables?|Eqs?\.|pp?\.)\s*\d+[a-zA-Z0-9–\-]*"
-    r"|\b(?:[A-Z]\d)\b"
-    r"|\b(?:Mc|Mw|Mn|Mz|Tg|Tv|eta0|lambda|K\d)\s*(?:=|∝|>=|<=)?\s*[\d.,eE^\-–]+(?:\s*(?:g/mol|Pa\s*s\d?|%|°C|K|s|kJ/mol|MPa|GPa))?"
-    r"|\b\d+(?:[.,]\d+)?(?:\s*(?:%|g/mol|Pa\s*s\d?|°C|kJ/mol|MPa|GPa|wt%|mol%))\b)",
-)
+_BOLD_RE = re.compile(r"\*\*([^*]+)\*\*")
 
 
 def highlight_prose(text):
-    """Escape HTML and softly highlight **markdown keywords** and key quantitative/location anchors."""
+    """Escape HTML and render **markdown bold** as clean <strong> tags (no background highlight)."""
     if not text:
         return ""
     parts = []
     pos = 0
-    for m in _AUTO_KW.finditer(text):
+    for m in _BOLD_RE.finditer(text):
         parts.append(e(text[pos:m.start()]))
-        tok = m.group(0)
-        if tok.startswith("**") and tok.endswith("**"):
-            parts.append(f'<mark class="kw">{e(tok[2:-2])}</mark>')
-        else:
-            parts.append(f'<span class="kw-soft">{e(tok)}</span>')
+        parts.append(f'<strong>{e(m.group(1))}</strong>')
         pos = m.end()
     parts.append(e(text[pos:]))
     return "".join(parts)
@@ -550,9 +539,8 @@ small{color:var(--mut)}
 .ic-id{font-weight:700;font-size:12.5px;color:#334155}
 .ic-loc{font-size:12.5px;color:var(--mut);font-weight:500}
 .ic-obs{font-size:14px;font-weight:600;margin-bottom:6px}
-.ic-prose{font-size:13.5px;line-height:1.62;color:#1e293b;margin:4px 0 8px}
-mark.kw{background:#fef08a;color:#0f172a;font-weight:600;padding:0 4px;border-radius:3px}
-.kw-soft{background:#eff6ff;color:#1e3a8a;font-weight:600;padding:0 4px;border-radius:3px}
+.ic-prose{font-size:13.5px;line-height:1.65;color:#1e293b;margin:4px 0 8px}
+.ic-prose strong,.rub-why strong{color:#0f172a;font-weight:600}
 .qbox{margin:6px 0 8px;padding:6px 10px;border-left:3px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:12.5px;font-style:italic}
 .ic-body,.ic-cons,.alt-line{font-size:13px;margin:4px 0}
 .fix-box{margin:6px 0;padding:7px 10px;border-radius:7px;background:#eff6ff;border:1px solid #bfdbfe;font-size:13px}
