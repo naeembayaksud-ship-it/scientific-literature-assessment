@@ -20,6 +20,7 @@ Works natively across:
   - `reference_audit.py` — Audits every reference cited *inside* a paper for retractions, expressions of concern, corrections, missing DOIs, preprints, and unindexed/questionable venues (auto-rendered into `assessment_report.html` + `.pdf`).
   - `corpus_pipeline.py` — Mode 2 deduplication (RIS/BibTeX), local PDF matching, resumable integrity cache.
   - `categorize_collection.py` — Systematic paper-collection audit & two-level categorization (`Broad Topic` -> `Subsection`) with SHA-256 duplicate detection, cryptic-filename normalization, OpenAlex enrichment, Crossref/OpenAlex integrity checks, interactive HTML report, editable CSV manifest, and reversible `--apply copy|move|rename` + `--undo`.
+  - `fetch_to_sections.py` — Downloads legally accessible PDFs (OpenAlex OA, Elsevier/Wiley APIs, Springer, Crossref PDF links) directly into `<dest>/<Broad_Topic>/<Subsection>/` folders using the same taxonomy JSON, and generates `missing_by_section.html` for any remaining manual downloads.
   - `relevance_screen.py` — Transparent term-profile screening (`include`/`maybe`/`exclude`) with holdout recall reporting.
   - `priority_candidates.py` — Mode 3 earlier-candidate retrieval from paper references + OpenAlex up to publication date.
   - `cite_audit.py` — Mode 4 manuscript claim-to-reference audit (`.docx` APA a/b + author-count disambiguation).
