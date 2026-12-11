@@ -287,8 +287,7 @@ for p in pubs:
         ctab += (
             f'<tr><td>{e(x["contribution_id"])}</td><td>{e(c.get("precise_contribution"))}</td>'
             f'<td>{e(c.get("novelty_class"))}</td><td>{e(x["relationship"])}</td><td>{e(x["location"])}</td>'
-            f'<td>{e(x["evidence"])}<br><small><b>Limits:</b> {e(x["limitations"])}</small></td>'
-            f'<td>{e(c.get("earliest_verified_paper_id"))}<br><small>{e(c.get("priority_scope"))}<br>{e(c.get("unresolved_questions"))}</small></td></tr>'
+            f'<td>{e(x["evidence"])}<br><small><b>Limits:</b> {e(x["limitations"])}</small></td></tr>'
         )
 
     sev_counts = defaultdict(int)
@@ -323,8 +322,8 @@ for p in pubs:
   </div>
 </div>
 <div class="issue-list" id="issues-{e(pid)}">{"".join(issue_cards) or '<p class="note">No issues recorded.</p>'}</div>
-<h3>Contributions, Novelty &amp; Priority</h3>
-<table class="wide"><tr><th>ID</th><th>Contribution</th><th>Novelty class</th><th>Relation</th><th>Location</th><th>Evidence</th><th>Earliest verified / scope</th></tr>{ctab}</table>
+<h3>Contributions &amp; Novelty</h3>
+<table class="wide"><tr><th>ID</th><th>Contribution</th><th>Novelty class</th><th>Relation</th><th>Location</th><th>Evidence</th></tr>{ctab}</table>
 </section>''')
 
 ledg = "".join("<tr>" + "".join(f"<td>{e(v)}</td>" for v in r.values()) + "</tr>" for r in ledger)
